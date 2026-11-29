@@ -15,6 +15,7 @@ VUE3D_CACHE=./cache flask --app vue3d.app run --port 8080   # serveur local
 docker compose up -d --build                     # conteneur, port 8080 (VUE3D_PORT)
 VUE3D_VEHICULES=rtmdet docker compose up -d --build   # avec la couche des véhicules (aucun | rtmdet | yolo | tous)
 VUE3D_PANNEAUX=oui docker compose up -d --build        # avec les panneaux solaires du registre OpenPVMapper (CC-BY 4.0)
+VUE3D_MODELES=/Volumes/backup4to/vue3d-modeles VUE3D_CACHE=./cache flask --app vue3d.app run --port 8080   # avec les aperçus des modèles 3D (3dmr-overrides.json et ses .glb, exports SolidCraft) avant publication sur 3dmr.eu
 VUE3D_ROOFER=docker VUE3D_CACHE=./cache flask --app vue3d.app run --port 8080   # avec les toits de roofer (3DBAG), bouton « Toits roofer » ; hors Docker (roofer tourne dans le sien)
 ./run_macOS_CoreML.sh                            # sans Docker, les deux détecteurs sur CoreML (Mac)
 ./run_container.sh                               # l'image sous container d'Apple (macOS 26) au lieu de Docker ; pas de CoreML
@@ -60,7 +61,7 @@ vue3d/
   eoliennes.py  éoliennes OSM (power=generator, wind) sur l'anneau : couche à part ; height = bout de pale, paire de dimensions la plus vraisemblable, replis par classe de puissance (`estime`) ; blocs de 0,05° (BlocsEoliennes, héritée de BlocsMonuments), table de la base locale
   ouvrages.py   murs, ponts, voies ferrées, terrains de sport : couche à part, chargée après la scène
   nuage.py      bâti du nuage de points LiDAR HD (dalles COPC lues par plages, via geopf) ; ouvrages ajourés en points : couche à part, lue en deux temps (carré proche, puis zone entière)
-  modeles3d.py  modèles 3D du 3D Model Repository (tag OSM `3dmr`) : où ils sont (/api/modeles), lus à chaque visite et jamais gardés, base locale (table `modeles`) sinon Overpass gardé une heure en mémoire ; la page lit le `.glb` à 3dmr.eu (couches/modeles3d.js) et cache ce qu'il recouvre
+  modeles3d.py  modèles 3D du 3D Model Repository (tag OSM `3dmr`) : où ils sont (/api/modeles), lus à chaque visite et jamais gardés, base locale (table `modeles`) sinon Overpass gardé une heure en mémoire ; la page lit le `.glb` à 3dmr.eu (couches/modeles3d.js) et cache ce qu'il recouvre ; aperçus locaux avant publication (`Surcharges`, VUE3D_MODELES : `3dmr-overrides.json` et ses `.glb`, servis par /api/modeles/fichier/)
   vehicules.py  véhicules, piscines et navires lus sur l'orthophoto par un réseau ONNX : couche à part, optionnelle (VUE3D_VEHICULES) ; les navires gardés sur l'eau, mer comprise (communes BD TOPO, RGE ALTI)
   releves.py    détections gardées par rectangle de terrain (cache/releves/) : un point décalé ne détecte que la bande nouvelle
   solaire.py    année type de PVGIS (direct, diffus, global des 8 760 heures) : couche à part, lue au clic seulement, datée ; l'ensoleillement des toits se calcule dans la page, sur le GPU (couches/solaire.js)
@@ -94,7 +95,8 @@ Les couches des véhicules, des panneaux et de roofer et la base OpenStreetMap
 sont les seules dépendances optionnelles : sans `VUE3D_VEHICULES`, ni
 onnxruntime ni réseau ne sont chargés ; sans `VUE3D_PANNEAUX`, aucune base
 n'est lue ; sans `VUE3D_ROOFER`, roofer n'est jamais lancé ; sans
-`VUE3D_OSM`, OpenStreetMap se lit à Overpass ; les tests ne demandent jamais
+`VUE3D_OSM`, OpenStreetMap se lit à Overpass ; sans `VUE3D_MODELES`, aucun
+aperçu de modèle 3D (vue3d/modeles3d.py, `Surcharges`) ; les tests ne demandent jamais
 rien de tout cela (`/donnees/` est ignoré par git). Les poids (RTMDet-R, Apache-2.0 ; YOLO11-OBB, AGPL-3.0 ;
 tous deux entraînés sur DOTA, usage académique) ne doivent **jamais** entrer
 dans le dépôt : ils sont exportés par `outils/exporter_vehicules.py` dans

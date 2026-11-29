@@ -6,7 +6,8 @@
     GET /api/ortho?lat=…&lon=…     l'orthophoto de la scène, en JPEG
     GET /api/monuments?lat=…&lon=…   la couche des monuments OSM, JSON gzippé
     GET /api/modeles?lat=…&lon=…     les modèles 3D (tag OSM `3dmr`) de l'emprise, lus à
-                                   chaque demande, jamais gardés
+                                   chaque demande, jamais gardés, et leurs surcharges locales
+    GET /api/modeles/fichier/<nom>.glb   un modèle du dossier des surcharges (VUE3D_MODELES)
     GET /api/eoliennes?lat=…&lon=…   les éoliennes OSM de l'anneau, JSON gzippé
     GET /api/ouvrages?lat=…&lon=…    la couche des ouvrages BD TOPO, JSON gzippé
     GET /api/nuage?lat=…&lon=…       le bâti du nuage LiDAR HD, JSON gzippé
@@ -37,7 +38,7 @@ import secrets
 from flask import Blueprint, current_app, jsonify, request, send_from_directory
 
 from ..avis import AVIS_OCTETS_MAX, AvisComplets, AvisInvalide
-from ..modeles3d import ModelesIndisponibles, modeles_pour_emprise
+from ..modeles3d import FICHIER_MODELE, ModelesIndisponibles, modeles_pour_emprise
 from ..scene import (NOM_BORNES, NOM_DPE, NOM_DVF, NOM_EOLIENNES, NOM_MONUMENTS, NOM_NUAGE, NOM_NUAGE_PROCHE,
                      NOM_ORTHO, NOM_OUVRAGES, NOM_PANNEAUX, NOM_ROOFER, NOM_SCENE, NOM_SOLAIRE, BornesIndisponibles,
                      DpeIndisponibles, DvfIndisponible, EoliennesIndisponibles, HorsEmprise,
@@ -67,12 +68,14 @@ def point():
         return None
 
 
-def blueprint(cache, construire, quota, avis, quota_avis, lire_modeles):
+def blueprint(cache, construire, quota, avis, quota_avis, lire_modeles, surcharges=None):
     """Les routes de la scène. `cache` : le Cache des scènes (vue3d/scene.py) ;
     `construire` : la construction d'une scène, injectable ; `quota` : le
     Quota des scènes neuves, ou None sans limite ; `avis` et `quota_avis` :
     les avis sur le rendu (vue3d/avis.py) et leur Quota, ou None ;
-    `lire_modeles` : (emprise) -> les éléments `3dmr`, de la forme d'Overpass."""
+    `lire_modeles` : (emprise) -> les éléments `3dmr`, de la forme d'Overpass ;
+    `surcharges` : les surcharges locales des modèles (modeles3d.Surcharges),
+    ou None sans VUE3D_MODELES."""
     bp = Blueprint("scene", __name__)
 
     def refus_quota(lat, lon, zone, reconstruction=False):
@@ -256,15 +259,30 @@ def blueprint(cache, construire, quota, avis, quota_avis, lire_modeles):
         lat, lon, zone = p
         try:
             lat, lon = point_normalise(lat, lon)
-            brut = lire_modeles(*emprise(lat, lon, zone))
+            bbox = emprise(lat, lon, zone)
+            brut = lire_modeles(*bbox)
         except HorsEmprise as exc:
             return erreur(422, str(exc))
         except ModelesIndisponibles as exc:
             current_app.logger.warning("Modèles 3D indisponibles pour %s : %s", (lat, lon, zone), exc)
             return erreur(503, f"OpenStreetMap n'a pas répondu ({exc}) : les monuments restent en "
                           "blocs. Réessayez dans quelques instants.")
-        reponse = jsonify({"modeles": modeles_pour_emprise(brut)})
+        modeles = modeles_pour_emprise(brut)
+        if surcharges:
+            modeles = surcharges.appliquer(modeles, *bbox)
+        reponse = jsonify({"modeles": modeles})
         reponse.headers["Cache-Control"] = "no-store"
+        return reponse
+
+    @bp.get("/api/modeles/fichier/<nom>")
+    def fichier_modele(nom):
+        """Un `.glb` du dossier des surcharges, un aperçu avant publication :
+        revalidé à chaque demande, un export refait se voit au rechargement."""
+        if not surcharges or not FICHIER_MODELE.fullmatch(nom):
+            return erreur(404, "Aucun modèle local de ce nom.")
+        reponse = send_from_directory(surcharges.dossier, nom, mimetype="model/gltf-binary",
+                                      conditional=True, max_age=0)
+        reponse.headers["Cache-Control"] = "no-cache"
         return reponse
 
     @bp.get("/api/eoliennes")

@@ -37,7 +37,7 @@ from .dpe import fetch_dpe
 from .dvf import fetch_dvf
 from .eoliennes import BlocsEoliennes
 from .modeles3d import LecteurOverpass as LecteurModeles
-from .modeles3d import aucun_modele
+from .modeles3d import Surcharges, aucun_modele
 from .monuments import BlocsMonuments, attente_overpass
 from .nuage import fetch_nuage
 from .osm_local import lecteur as lecteur_osm
@@ -134,7 +134,7 @@ def creer_app(dossier_cache=None, construire=construire_scene, lire_monuments=No
               lire_bornes=fetch_bornes, lire_carre=fetch_carre, quota_carres=None,
               lire_vegetation=fetch_vegetation, lire_vitesses=None, lire_signalisation=None,
               lire_solaire=fetch_solaire, osm=None, lire_eoliennes=None, lire_roofer=None,
-              lire_modeles=None):
+              lire_modeles=None, dossier_modeles=None):
     """`construire`, `lire_monuments`, `lire_eoliennes`, `lire_ouvrages`, `lire_vehicules`,
     `lire_panneaux`, `lire_nuage`, `lire_dpe`, `lire_dvf`, `lire_mer`,
     `lire_bornes` et `lire_solaire` sont injectables
@@ -150,6 +150,9 @@ def creer_app(dossier_cache=None, construire=construire_scene, lire_monuments=No
     `lire_modeles` : (emprise) -> réponse Overpass des éléments `3dmr` ; None :
     de la base `osm`, aucun si elle ne les a pas, sinon d'Overpass, gardés une
     heure en mémoire (vue3d/modeles3d.py).
+    `dossier_modeles` : le dossier des surcharges locales des modèles 3D
+    (`3dmr-overrides.json` et ses `.glb`) ; None : de VUE3D_MODELES, sinon
+    aucune.
     `lire_tuile` : (couche, z, x, y) -> octets d'une tuile WMTS de l'IGN.
     `quota` : scènes neuves par heure et par adresse IP, 0 sans limite ;
     `proxy` : proxys devant le service, dont on croit `X-Forwarded-For`.
@@ -255,7 +258,17 @@ def creer_app(dossier_cache=None, construire=construire_scene, lire_monuments=No
     avis = Avis(os.path.join(cache.dossier, "avis"))
     quota_avis = Quota(AVIS_PAR_HEURE) if quota else None
 
-    app.register_blueprint(routes_scene.blueprint(cache, construire, quota, avis, quota_avis, lire_modeles))
+    # Les aperçus des modèles avant publication, d'un disque externe que le
+    # service ne crée jamais : absent, il n'y en a aucun.
+    dossier_modeles = dossier_modeles or os.environ.get("VUE3D_MODELES")
+    surcharges = Surcharges(os.path.abspath(dossier_modeles)) if dossier_modeles else None
+    if surcharges:
+        app.logger.info("Modèles 3D : surcharges locales de %s", surcharges.dossier)
+        if not os.path.isdir(surcharges.dossier):
+            app.logger.warning("Dossier des surcharges %s absent : aucune tant qu'il manque",
+                               surcharges.dossier)
+    app.register_blueprint(routes_scene.blueprint(cache, construire, quota, avis, quota_avis, lire_modeles,
+                                                  surcharges))
     app.register_blueprint(routes_voiture.blueprint(
         carres, vegetations, vitesses, signalisation, quota_carres, blocs_bornes, quota_blocs,
         signalements, quota_signalements))

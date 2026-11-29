@@ -26,6 +26,12 @@ import { masquerPointsSous } from './nuage.js';
 // recouvre — bâtiments BD TOPO, parties OSM, points du nuage LiDAR —, tant que
 // le bouton « Monuments OSM » est allumé ; s'il ne vient pas, les blocs restent.
 //
+// Une surcharge locale (vue3d/modeles3d.py, VUE3D_MODELES) montre un `.glb`
+// avant sa publication — un export de SolidCraft —, ou recale un modèle de
+// 3dmr.eu : décalage [est, haut, sud] en mètres, rotation en degrés dans le sens
+// des aiguilles d'une montre vu de dessus, échelle. Un aperçu n'est jamais
+// gardé par le navigateur : un export refait se voit en rechargeant la page.
+//
 // Conventions de 3DMR (wiki OSM, « 3D Model Repository ») : 1 unité = 1 m,
 // Y vers le haut ; un modèle unique a son Z vers le sud, celui de la scène, et
 // se pose donc sans rotation ; un modèle générique (sans position sur 3dmr.eu :
@@ -55,11 +61,14 @@ const cibles = [];
 let enAttente = 0;
 const echecs = [];
 ajouterCiblesSurvol(() => groupeModeles.visible ? cibles : []);
-// Pour les crédits : chaque modèle affiché, une fois, avec sa licence.
-citerSource('modeles3d', () => groupeModeles.visible && poses.length
-    ? [...new Map(poses.map(({ m, info }) => [m.id, {
+// Pour les crédits : chaque modèle de 3dmr.eu affiché, une fois, avec sa
+// licence ; un aperçu local n'est encore à personne.
+citerSource('modeles3d', () => {
+    const publies = groupeModeles.visible ? poses.filter(p => !p.info.local) : [];
+    return publies.length ? [...new Map(publies.map(({ m, info }) => [m.id, {
         id: m.id, titre: info.title, auteur: info.nomAuteur, licence: licenceModele(info).nom }])).values()]
-    : null);
+        : null;
+});
 poserSurLeRelief({ construire: placerModeles, placer: placerModeles });
 suivreMonuments(appliquerMasques);
 
@@ -182,21 +191,29 @@ async function nommerAuteur(info) {
 }
 
 export function licenceModele(info) {
+    if (info.local) return { nom: 'aperçu local, pas encore publié', lien: null };
     return LICENCES[info.license] || { nom: `licence n° ${info.license}`, lien: `${PAGE_3DMR}/${info.id}` };
 }
 
 function infobulle(m, info) {
-    return `<b>${echapper(m.nom || info.title || 'Monument')}</b>`
-        + `<br>modèle 3D n° ${m.id} de 3dmr.eu, ${echapper(licenceModele(info).nom)}`
+    const titre = `<b>${echapper((info.local && info.title) || m.nom || info.title || 'Monument')}</b>`;
+    if (info.local) return `${titre}<br>aperçu local (${echapper(m.surcharge.url.split('/').pop())}), `
+        + 'pas encore publié sur 3dmr.eu<br><i>à la place des volumes qu\'il recouvre</i>';
+    return titre + `<br>modèle 3D n° ${m.id} de 3dmr.eu, ${echapper(licenceModele(info).nom)}`
         + (info.nomAuteur ? `, ${echapper(info.nomAuteur)}` : '')
+        + (m.surcharge ? ', recalé ici' : '')
         + '<br><i>à la place des volumes qu\'il recouvre</i>';
 }
 
-/** Chaque modèle posé, l'origine sur le relief (exagéré) à son ancre, à sa taille réelle. */
+/**
+ * Chaque modèle posé, l'origine sur le relief (exagéré) à son ancre, à sa
+ * taille réelle ; décalé de sa surcharge, en mètres, sa hauteur comprise.
+ */
 export function placerModeles() {
     for (const p of poses) {
         const [lon, lat] = p.m.ancre, [x, y] = toLocal(lon, lat);
-        p.pivot.position.set(x, ySol(lon, lat), -y);
+        const [de, dh, ds] = p.m.surcharge ? p.m.surcharge.decalage : [0, 0, 0];
+        p.pivot.position.set(x + de, ySol(lon, lat) + dh, -y + ds);
     }
 }
 
@@ -220,7 +237,10 @@ function poser(m, info, modele) {
     const objet = modele.clone(true);
     const pivot = new THREE.Group();
     pivot.add(objet);
-    pivot.rotation.y = rotationModele(info.lat != null, m.direction);
+    // Un aperçu local suit la convention d'un modèle unique : Z au sud.
+    pivot.rotation.y = rotationModele(info.local || info.lat != null, m.direction)
+        - (m.surcharge ? m.surcharge.rotation * Math.PI / 180 : 0);
+    if (m.surcharge) objet.scale.setScalar(m.surcharge.echelle);
     const html = infobulle(m, info);
     objet.traverse(o => { if (o.isMesh) { o.userData.infobulle = html; cibles.push(o); } });
     groupeModeles.add(pivot);
@@ -243,6 +263,12 @@ async function chargerModele(m) {
     const retard = setTimeout(majEtat, RETARD_ETAT_MONUMENTS_MS);
     enAttente++;
     try {
+        const s = m.surcharge;
+        if (s && s.url) {
+            // Un aperçu local : ni fiche à 3dmr.eu, ni cache du navigateur.
+            poser(m, { title: s.libelle, local: true }, await gabarit(s.url, false));
+            return;
+        }
         const info = await infoModele(m.id);
         const [modele] = await Promise.all([
             gabarit(`${API_3DMR}/model/${m.id}/${info.revision}`, true),
@@ -250,7 +276,7 @@ async function chargerModele(m) {
         poser(m, info, modele);
     } catch (e) {
         // Réseau, 404, fichier illisible : rien n'a été masqué, les blocs restent.
-        echecs.push(`« ${m.nom || `n° ${m.id}`} »`);
+        echecs.push(`« ${(m.surcharge && m.surcharge.libelle) || m.nom || `n° ${m.id}`} »`);
     } finally {
         clearTimeout(retard);
         enAttente--;

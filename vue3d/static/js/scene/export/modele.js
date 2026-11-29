@@ -173,22 +173,26 @@ export function modeleExport(options) {
             // L'origine du modèle est posée sur le relief, sans enfoncement.
             const sol = zMin + origine.z, licence = licenceModele(info).nom;
             compte.batiments++;
-            compte.modeles.push(`${info.title || m.nom || `n° ${m.id}`} (3dmr.eu n° ${m.id}`
-                                + `${info.nomAuteur ? `, ${info.nomAuteur}` : ''}, ${licence})`);
+            if (!info.local) {
+                compte.modeles.push(`${info.title || m.nom || `n° ${m.id}`} (3dmr.eu n° ${m.id}`
+                                    + `${info.nomAuteur ? `, ${info.nomAuteur}` : ''}, ${licence})`);
+            }
             elements.push({
                 cle: 'modele|' + m.cle,
                 genre: 'batiment',
-                nom: m.nom || info.title || 'Monument',
-                description: `Modèle 3D n° ${m.id} de 3dmr.eu (${licence}), à la place des volumes qu'il recouvre`,
+                nom: (info.local && info.title) || m.nom || info.title || 'Monument',
+                description: info.local
+                    ? 'Modèle 3D local, pas encore publié, à la place des volumes qu\'il recouvre'
+                    : `Modèle 3D n° ${m.id} de 3dmr.eu (${licence}), à la place des volumes qu'il recouvre`,
                 tag: m.cle,
                 proprietes: { nom: 'VueIGN_Batiment', valeurs: [
                     ['IdentifiantOSM', 'IFCIDENTIFIER', m.cle],
-                    ['Modele3DMR', 'IFCIDENTIFIER', `${m.id}/${info.revision}`],
+                    ['Modele3DMR', 'IFCIDENTIFIER', info.local ? null : `${m.id}/${info.revision}`],
                     ['Licence', 'IFCLABEL', licence],
                     ['Auteur', 'IFCLABEL', info.nomAuteur],
                     ['AltitudeSol', 'IFCLENGTHMEASURE', sol],
                     ['Hauteur', 'IFCLENGTHMEASURE', zMax + origine.z - sol],
-                    ['SourceHauteur', 'IFCLABEL', 'modèle 3D de 3dmr.eu'],
+                    ['SourceHauteur', 'IFCLABEL', info.local ? 'modèle 3D local' : 'modèle 3D de 3dmr.eu'],
                 ] },
                 parties: [{ nom: m.nom }],
                 maillages: [{ style: 'murs', facettes, partie: 0 }],

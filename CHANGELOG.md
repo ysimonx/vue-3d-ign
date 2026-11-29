@@ -37,6 +37,18 @@ messages de commit et dans les commentaires des modules.
   maillages), portent et reçoivent les ombres, et entrent dans les exports
   IFC et CityGML. Les crédits citent chaque modèle, sa licence (CC0 ou CC BY
   4.0) et son auteur.
+- **Un modèle 3D se prévisualise avant sa publication** (29 novembre).
+  `VUE3D_MODELES` désigne un dossier (le disque externe) qui porte
+  `3dmr-overrides.json` et des `.glb` : chaque entrée, par clé OSM
+  (`way/226413508`), pose un fichier sur l'objet, à la place de ses blocs, ou
+  recale un modèle de 3dmr.eu (décalage [est, haut, sud], rotation, échelle).
+  Relu à chaque visite, jamais gardé par le navigateur : un export refait se
+  voit au rechargement. Un objet pas encore tagué `3dmr` est lu à l'API
+  d'OpenStreetMap ; un fichier absent, vide ou mal formé ne surcharge rien et
+  n'est signalé qu'une fois au journal. Les `.glb` se servent par
+  `/api/modeles/fichier/<nom>.glb`, un nom simple du dossier seulement.
+  Essayé avec un repère exporté par SolidCraft (glb en mètres, Y en haut) :
+  son nord est celui de la scène, sans réglage.
 
 - **Un vrai guidage dans la vue en voiture** (27 novembre). Une destination
   se choisit dans la page (bouton du drapeau : la recherche de la page de la

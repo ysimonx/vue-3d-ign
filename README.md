@@ -124,6 +124,30 @@ gardée est effacée au bout de 90 jours. Avec un quota de scènes, une même
 adresse IP fait relire au plus 1 000 tuiles par heure, et en met au plus
 10 000 en réserve.
 
+Un modèle 3D se prévisualise avant d'être publié sur 3dmr.eu : `VUE3D_MODELES`
+désigne un dossier (un disque externe, par exemple) qui porte
+`3dmr-overrides.json` et des `.glb`. Chaque entrée, par clé OSM, pose un
+fichier du dossier sur l'objet, à la place de ses blocs, ou recale un modèle
+de 3dmr.eu :
+
+```json
+{
+  "way/226413508": {
+    "label": "Arc de Triomphe (SolidCraft)",
+    "url": "arc-de-triomphe.glb",
+    "offsetMeters": [0, 0, 0],
+    "rotationDeg": 0,
+    "scale": 1.0
+  }
+}
+```
+
+`offsetMeters` décale de [est, haut, sud] mètres, `rotationDeg` tourne dans le
+sens des aiguilles d'une montre vu de dessus ; un objet pas encore tagué `3dmr`
+est lu à l'API d'OpenStreetMap. Le fichier est relu à chaque visite : un export
+refait se voit en rechargeant la page. Un `.glb` exporté par SolidCraft (Z en
+haut, Y au nord, en millimètres) arrive dans le bon repère sans réglage.
+
 ### Avec Docker
 
 Le même service, sur le même port, partout où Docker tourne :

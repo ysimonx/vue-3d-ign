@@ -136,3 +136,108 @@ def test_la_route_dit_ses_refus(tmp_path):
     assert client.get("/api/modeles?lat=48.8&lon=2.3").status_code == 503
     assert client.get("/api/modeles?lat=10&lon=2").status_code == 422
     assert client.get("/api/modeles?lat=quarante").status_code == 400
+
+
+# --- Surcharges locales -------------------------------------------------------------
+
+from vue3d.modeles3d import Surcharges, surcharge  # noqa: E402
+
+
+def _surcharges(tmp_path, contenu, lire_element=None):
+    dossier = tmp_path / "modeles"
+    dossier.mkdir(exist_ok=True)
+    if contenu is not None:
+        (dossier / "3dmr-overrides.json").write_text(
+            contenu if isinstance(contenu, str) else json.dumps(contenu), encoding="utf-8")
+    return Surcharges(str(dossier), lire_element=lire_element or (lambda cle: None))
+
+
+def test_une_surcharge_se_lit_au_format_du_cahier_des_charges():
+    s = surcharge({"label": "Tour Eiffel (SolidCraft)", "url": "/models/tour-eiffel.glb",
+                   "offsetMeters": [1, 0, -2.5], "rotationDeg": 44, "scale": 1.0})
+    assert s == {"libelle": "Tour Eiffel (SolidCraft)", "url": "api/modeles/fichier/tour-eiffel.glb",
+                 "decalage": [1.0, 0.0, -2.5], "rotation": 44.0, "echelle": 1.0}
+    assert surcharge({"rotationDeg": 3})["url"] is None
+    assert surcharge({"url": "https://exemple.org/arc.glb"})["url"] == "https://exemple.org/arc.glb"
+    for mauvaise in ({"url": "../secret.glb"}, {"url": "arc.obj"}, {"url": "http://exemple.org/a.glb"},
+                     {"scale": 0}, {"scale": "grand"}, {"offsetMeters": [1, 2]}, {"rotationDeg": float("nan")},
+                     "arc.glb"):
+        with pytest.raises(ValueError):
+            surcharge(mauvaise)
+
+
+def test_un_fichier_absent_vide_ou_mal_forme_ne_surcharge_rien(tmp_path, caplog):
+    tour = {"cle": "way/5013364", "id": 4}
+    for contenu in (None, "", "  \n", "{pas du json", "[1, 2]"):
+        assert _surcharges(tmp_path, contenu).appliquer([dict(tour)], 2.0, 48.0, 3.0, 49.0) == [tour]
+    assert "illisible" in caplog.text
+    assert Surcharges(str(tmp_path / "demonte")).appliquer([], 2.0, 48.0, 3.0, 49.0) == []
+    assert "absent" in caplog.text
+
+
+def test_une_erreur_n_est_dite_qu_une_fois(tmp_path, caplog):
+    s = _surcharges(tmp_path, {"way/1": {"scale": -1}, "arc": {}})
+    for _ in range(3):
+        s.entrees()
+    assert caplog.text.count("ignorée") == 2
+
+
+def test_une_surcharge_recale_ou_remplace_un_modele_de_3dmr(tmp_path):
+    s = _surcharges(tmp_path, {"way/5013364": {"rotationDeg": 44}, "way/9": {"url": "arc.glb"}})
+    tour = {"cle": "way/5013364", "id": 4}
+    [m] = s.appliquer([tour], 2.0, 48.0, 3.0, 49.0)
+    assert m["surcharge"]["rotation"] == 44 and m["surcharge"]["url"] is None
+
+
+def test_un_objet_pas_encore_tague_se_lit_a_l_api_d_openstreetmap(tmp_path):
+    """Seulement dans l'emprise, seulement avec un fichier à montrer."""
+    lus = []
+    arc = _way(226413508, _carre(2.29505, 48.87378, 0.0002), {"name": "Arc de Triomphe"})
+    ailleurs = _way(1, _carre(5.0, 45.0), {})
+
+    def lire(cle):
+        lus.append(cle)
+        return {"way/226413508": arc, "way/1": ailleurs}.get(cle)
+
+    s = _surcharges(tmp_path, {"way/226413508": {"url": "arc.glb", "label": "Arc (SolidCraft)"},
+                               "way/1": {"url": "loin.glb"}, "way/2": {"rotationDeg": 10},
+                               "way/3": {"url": "absent.glb"}}, lire)
+    for _ in range(2):
+        modeles = s.appliquer([], 2.293, 48.872, 2.297, 48.875)
+    [m] = modeles
+    assert m["cle"] == "way/226413508" and m["id"] is None and m["nom"] == "Arc de Triomphe"
+    assert m["surcharge"]["url"] == "api/modeles/fichier/arc.glb" and m["ancre"] == pytest.approx([2.29505, 48.87378])
+    # Lu une fois par heure ; jamais pour une surcharge sans fichier.
+    assert sorted(lus) == ["way/1", "way/226413508", "way/3"]
+
+
+def test_la_route_sert_les_fichiers_du_dossier_et_rien_d_autre(tmp_path):
+    dossier = tmp_path / "modeles"
+    dossier.mkdir()
+    (dossier / "arc.glb").write_bytes(b"glTF" + bytes(16))
+    (dossier / "notes.txt").write_text("privé")
+    (tmp_path / "secret.glb").write_bytes(b"secret")
+    client = module_app.creer_app(str(tmp_path / "cache"), construire=_scene,
+                                  lire_modeles=lambda *r: {"elements": []},
+                                  dossier_modeles=str(dossier)).test_client()
+    r = client.get("/api/modeles/fichier/arc.glb")
+    assert r.status_code == 200 and r.data.startswith(b"glTF") and r.mimetype == "model/gltf-binary"
+    assert r.headers["Cache-Control"] == "no-cache" and r.headers.get("ETag")
+    assert client.get("/api/modeles/fichier/arc.glb", headers={"If-None-Match": r.headers["ETag"]}).status_code == 304
+    for interdit in ("notes.txt", "..%2Fsecret.glb", "%2E%2E/secret.glb", "absent.glb"):
+        assert client.get(f"/api/modeles/fichier/{interdit}").status_code == 404, interdit
+    sans = module_app.creer_app(str(tmp_path / "cache"), construire=_scene,
+                                lire_modeles=lambda *r: {"elements": []}).test_client()
+    assert sans.get("/api/modeles/fichier/arc.glb").status_code == 404
+
+
+def test_la_route_porte_les_surcharges(tmp_path):
+    dossier = tmp_path / "modeles"
+    dossier.mkdir()
+    (dossier / "3dmr-overrides.json").write_text(json.dumps({"way/5013364": {"url": "tour.glb", "scale": 1.02}}))
+    tour = _way(5013364, _carre(2.2945, 48.8583), {"3dmr": "4"})
+    client = module_app.creer_app(str(tmp_path / "cache"), construire=_scene,
+                                  lire_modeles=lambda *r: {"elements": [tour]},
+                                  dossier_modeles=str(dossier)).test_client()
+    [m] = client.get("/api/modeles?lat=48.8583&lon=2.2945").get_json()["modeles"]
+    assert m["id"] == 4 and m["surcharge"]["url"] == "api/modeles/fichier/tour.glb" and m["surcharge"]["echelle"] == 1.02
