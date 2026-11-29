@@ -151,7 +151,7 @@ def creer_app(dossier_cache=None, construire=construire_scene, lire_monuments=No
     de la base `osm`, aucun si elle ne les a pas, sinon d'Overpass, gardés une
     heure en mémoire (vue3d/modeles3d.py).
     `dossier_modeles` : le dossier des surcharges locales des modèles 3D
-    (`3dmr-overrides.json` et ses `.glb`) ; None : de VUE3D_MODELES, sinon
+    (`3dmr-overrides.json` et ses `.glb`) ; None : de VUE3D_APERCUS, sinon
     aucune.
     `lire_tuile` : (couche, z, x, y) -> octets d'une tuile WMTS de l'IGN.
     `quota` : scènes neuves par heure et par adresse IP, 0 sans limite ;
@@ -259,8 +259,10 @@ def creer_app(dossier_cache=None, construire=construire_scene, lire_monuments=No
     quota_avis = Quota(AVIS_PAR_HEURE) if quota else None
 
     # Les aperçus des modèles avant publication, d'un disque externe que le
-    # service ne crée jamais : absent, il n'y en a aucun.
-    dossier_modeles = dossier_modeles or os.environ.get("VUE3D_MODELES")
+    # service ne crée jamais : absent, il n'y en a aucun. Pas VUE3D_MODELES :
+    # c'est le dossier des réseaux des véhicules (vue3d/vehicules.py), et la
+    # prod l'a ; le 30 novembre 2026, les deux se confondaient.
+    dossier_modeles = dossier_modeles or os.environ.get("VUE3D_APERCUS")
     surcharges = Surcharges(os.path.abspath(dossier_modeles)) if dossier_modeles else None
     if surcharges:
         app.logger.info("Modèles 3D : surcharges locales de %s", surcharges.dossier)

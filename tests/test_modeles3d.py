@@ -241,3 +241,27 @@ def test_la_route_porte_les_surcharges(tmp_path):
                                   dossier_modeles=str(dossier)).test_client()
     [m] = client.get("/api/modeles?lat=48.8583&lon=2.2945").get_json()["modeles"]
     assert m["id"] == 4 and m["surcharge"]["url"] == "api/modeles/fichier/tour.glb" and m["surcharge"]["echelle"] == 1.02
+
+
+def test_le_dossier_des_reseaux_des_vehicules_n_est_pas_celui_des_apercus(tmp_path, monkeypatch):
+    """VUE3D_MODELES est le dossier des réseaux de détection (vue3d/vehicules.py),
+    réglé en prod : il ne doit pas donner d'aperçus ; VUE3D_APERCUS, si."""
+    dossier = tmp_path / "dossier"
+    dossier.mkdir()
+    (dossier / "3dmr-overrides.json").write_text(json.dumps({"way/5013364": {"url": "tour.glb"}}))
+    (dossier / "tour.glb").write_bytes(b"glTF" + bytes(16))
+    tour = _way(5013364, _carre(2.2945, 48.8583), {"3dmr": "4"})
+
+    def client():
+        return module_app.creer_app(str(tmp_path / "cache"), construire=_scene,
+                                    lire_modeles=lambda *r: {"elements": [tour]}).test_client()
+
+    monkeypatch.setenv("VUE3D_MODELES", str(dossier))
+    monkeypatch.delenv("VUE3D_APERCUS", raising=False)
+    c = client()
+    assert "surcharge" not in c.get("/api/modeles?lat=48.8583&lon=2.2945").get_json()["modeles"][0]
+    assert c.get("/api/modeles/fichier/tour.glb").status_code == 404
+    monkeypatch.setenv("VUE3D_APERCUS", str(dossier))
+    c = client()
+    assert c.get("/api/modeles?lat=48.8583&lon=2.2945").get_json()["modeles"][0]["surcharge"]["url"]
+    assert c.get("/api/modeles/fichier/tour.glb").status_code == 200

@@ -52,7 +52,7 @@ messages de commit et dans les commentaires des modules.
   qu'il a en trop, et une carte. La surface du kit comparée à son propre
   LiDAR rend un écart nul (8·10⁻¹⁰ m), transformations des nœuds comprises.
 - **Un modèle 3D se prévisualise avant sa publication** (29 novembre).
-  `VUE3D_MODELES` désigne un dossier (le disque externe) qui porte
+  `VUE3D_APERCUS` désigne un dossier (le disque externe) qui porte
   `3dmr-overrides.json` et des `.glb` : chaque entrée, par clé OSM
   (`way/226413508`), pose un fichier sur l'objet, à la place de ses blocs, ou
   recale un modèle de 3dmr.eu (décalage [est, haut, sud], rotation, échelle).

@@ -26,7 +26,7 @@ import { masquerPointsSous } from './nuage.js';
 // recouvre — bâtiments BD TOPO, parties OSM, points du nuage LiDAR —, tant que
 // le bouton « Monuments OSM » est allumé ; s'il ne vient pas, les blocs restent.
 //
-// Une surcharge locale (vue3d/modeles3d.py, VUE3D_MODELES) montre un `.glb`
+// Une surcharge locale (vue3d/modeles3d.py, VUE3D_APERCUS) montre un `.glb`
 // avant sa publication — un export de SolidCraft —, ou recale un modèle de
 // 3dmr.eu : décalage [est, haut, sud] en mètres, rotation en degrés dans le sens
 // des aiguilles d'une montre vu de dessus, échelle. Un aperçu n'est jamais

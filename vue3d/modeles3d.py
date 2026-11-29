@@ -23,7 +23,7 @@ centre de son emprise (14,5 m à l'est, 18,8 m au sud), alors que le modèle est
 centré sur son origine (boîte de −60,3 à 60,3 m). Un nœud est sa propre ancre.
 
 **Les surcharges locales** montrent un modèle avant sa publication : un
-dossier, `VUE3D_MODELES` (sur le disque externe), porte `3dmr-overrides.json`
+dossier, `VUE3D_APERCUS` (sur le disque externe), porte `3dmr-overrides.json`
 et des `.glb`, ceux que SolidCraft exporte. Une entrée, par clé OSM, donne le
 fichier à montrer et de quoi le caler ; sans fichier, elle corrige le calage
 d'un modèle de 3dmr.eu. Relu à chaque demande : un export refait se voit en
@@ -221,7 +221,7 @@ class LecteurOverpass:
         return brut
 
 
-# Le fichier des surcharges, dans le dossier de VUE3D_MODELES.
+# Le fichier des surcharges, dans le dossier de VUE3D_APERCUS.
 NOM_SURCHARGES = "3dmr-overrides.json"
 # Un fichier du dossier, servi à la page : un nom simple, jamais un chemin.
 FICHIER_MODELE = re.compile(r"[\w.-]+\.glb")

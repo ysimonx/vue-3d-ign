@@ -124,7 +124,7 @@ gardée est effacée au bout de 90 jours. Avec un quota de scènes, une même
 adresse IP fait relire au plus 1 000 tuiles par heure, et en met au plus
 10 000 en réserve.
 
-Un modèle 3D se prévisualise avant d'être publié sur 3dmr.eu : `VUE3D_MODELES`
+Un modèle 3D se prévisualise avant d'être publié sur 3dmr.eu : `VUE3D_APERCUS`
 désigne un dossier (un disque externe, par exemple) qui porte
 `3dmr-overrides.json` et des `.glb`. Chaque entrée, par clé OSM, pose un
 fichier du dossier sur l'objet, à la place de ses blocs, ou recale un modèle
@@ -1080,7 +1080,7 @@ en millimètres, l'origine à l'ancre que la vue donnera au modèle) : la surfac
 du LiDAR HD à insérer, les contours du bâti par tranche de 2 m, les points, les
 photos Panoramax des alentours, et une fiche (cotes OSM, Wikidata et LiDAR,
 Mérimée, Commons, champs de 3dmr.eu). Le modèle exporté se compare ensuite au
-même LiDAR, puis se prévisualise par `VUE3D_MODELES` avant d'être publié :
+même LiDAR, puis se prévisualise par `VUE3D_APERCUS` avant d'être publié :
 
 ```bash
 python outils/kit_monument.py preparer way/226413508 /Volumes/backup4to/vue3d-modeles/kits/arc

@@ -7,7 +7,7 @@
     GET /api/monuments?lat=…&lon=…   la couche des monuments OSM, JSON gzippé
     GET /api/modeles?lat=…&lon=…     les modèles 3D (tag OSM `3dmr`) de l'emprise, lus à
                                    chaque demande, jamais gardés, et leurs surcharges locales
-    GET /api/modeles/fichier/<nom>.glb   un modèle du dossier des surcharges (VUE3D_MODELES)
+    GET /api/modeles/fichier/<nom>.glb   un modèle du dossier des surcharges (VUE3D_APERCUS)
     GET /api/eoliennes?lat=…&lon=…   les éoliennes OSM de l'anneau, JSON gzippé
     GET /api/ouvrages?lat=…&lon=…    la couche des ouvrages BD TOPO, JSON gzippé
     GET /api/nuage?lat=…&lon=…       le bâti du nuage LiDAR HD, JSON gzippé
@@ -75,7 +75,7 @@ def blueprint(cache, construire, quota, avis, quota_avis, lire_modeles, surcharg
     les avis sur le rendu (vue3d/avis.py) et leur Quota, ou None ;
     `lire_modeles` : (emprise) -> les éléments `3dmr`, de la forme d'Overpass ;
     `surcharges` : les surcharges locales des modèles (modeles3d.Surcharges),
-    ou None sans VUE3D_MODELES."""
+    ou None sans VUE3D_APERCUS."""
     bp = Blueprint("scene", __name__)
 
     def refus_quota(lat, lon, zone, reconstruction=False):
