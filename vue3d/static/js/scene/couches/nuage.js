@@ -37,6 +37,9 @@ export let ajouresNuage = new Set();
 // { lon, lat, h, classe, pos, attributs } pour reposer ; col, base (couleurs
 // d'origine) et couleurs pour les écarts aux toits (verifierToits).
 export let pointsNuage = null;
+// (lon, lat) -> vrai pour un point à ne pas dessiner : sous un modèle 3D
+// (couches/modeles3d), qui montre l'ouvrage. null : tous.
+let pointMasque = null;
 const groupeNuage = new THREE.Group();
 scene.add(groupeNuage);
 poserSurLeRelief({ construire: construireNuage, placer: () => { if (pointsNuage) placerNuage(); } });
@@ -76,6 +79,7 @@ function construireNuage() {
         attributs.push(p);
         couleurs.push(k);
         const points = new THREE.Points(geo, MAT_NUAGE);
+        points.userData.debut = debut;
         points.visible = visible;
         groupeNuage.add(points);
         return points;
@@ -84,6 +88,7 @@ function construireNuage() {
     const bati = nuage(na, n, document.getElementById('t-nuage').classList.contains('on'));
     pointsNuage = { lon, lat, h, classe, pos, attributs, bati, col, base: col.slice(), couleurs };
     placerNuage();
+    if (pointMasque) indexerNuage();
     for (const id of ['t-nuage', 'v-nuage']) document.getElementById(id).hidden = n === na;
     if (NUAGE.masses_expliquees.length || NUAGE.houppiers_expliques.length) reconstruireVegetation();
     verifierToits();
@@ -145,6 +150,28 @@ export function noteNuage(n) {
         + `${pct(n.sous_structure)} de son emprise : un volume plein ne laisse jamais voir le sol dessous, `
         + 'une cour le laisse voir à ciel ouvert. Au-delà de 20 %, le bâtiment est ajouré — treillis, '
         + 'verrière, arche.</div>';
+}
+
+/**
+ * Les points sous un modèle 3D retirés du dessin, par un index des autres :
+ * les tableaux restent entiers, pour la vérification des toits.
+ * `predicat` : (lon, lat) -> vrai pour un point à cacher ; null, tous dessinés.
+ */
+export function masquerPointsSous(predicat) {
+    pointMasque = predicat;
+    if (pointsNuage) indexerNuage();
+}
+
+function indexerNuage() {
+    const { lon, lat } = pointsNuage;
+    for (const points of groupeNuage.children) {
+        const geo = points.geometry, debut = points.userData.debut, n = geo.attributes.position.count;
+        const gardes = [];
+        if (pointMasque) {
+            for (let i = 0; i < n; i++) if (!pointMasque(lon[debut + i], lat[debut + i])) gardes.push(i);
+        }
+        geo.setIndex(pointMasque && gardes.length < n ? gardes : null);
+    }
 }
 
 /** Pied de chaque point sur le relief (exagéré), hauteur réelle au-dessus. */

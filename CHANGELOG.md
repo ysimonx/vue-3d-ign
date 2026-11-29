@@ -15,6 +15,29 @@ messages de commit et dans les commentaires des modules.
 
 ### Ajouté
 
+- **Les modèles 3D du 3D Model Repository à la place des blocs des
+  monuments** (29 novembre). OpenStreetMap relie un objet à un maillage de
+  [3dmr.eu](https://3dmr.eu) par le tag `3dmr=<id>` : la tour Eiffel
+  (`way/5013364`, modèle 4) est désormais ce modèle de 300 m, et non plus un
+  empilement de points du LiDAR ou de blocs OSM. Le tag est rare : 7 objets
+  en France, dont un sans numéro, 75 dans le monde. Le service dit où sont les
+  modèles (`/api/modeles`, `vue3d/modeles3d.py`), lus à chaque visite et
+  jamais gardés : le cache des scènes ne périme pas, et un modèle publié
+  après la première visite d'un lieu n'y serait jamais apparu. La base OSM
+  locale gagne une table `modeles`, refaite avec elle ; une base d'avant n'en
+  montre aucun, sans interroger Overpass. La page lit le `.glb` à 3dmr.eu
+  (CORS ouvert), gardé par le navigateur à sa révision (10,7 Mo pour la tour
+  Eiffel), le pose à sa taille, son origine au centre de l'emprise OSM sur le
+  RGE ALTI — le point que 3dmr.eu donne à la tour est à 24 m du sien —, et
+  cache ce qu'il recouvre aux deux tiers à 5 m près, la règle des parties
+  OSM : bâtiments BD TOPO, mesurés ou non, parties OSM, points du nuage
+  LiDAR. Le bouton « Monuments OSM » le retire, et la vue redevient celle
+  d'avant ; un modèle qui ne vient pas laisse les blocs. Ses maillages sont
+  fondus par matériau (château de Bonaguil : 2 199 primitives, 170
+  maillages), portent et reçoivent les ombres, et entrent dans les exports
+  IFC et CityGML. Les crédits citent chaque modèle, sa licence (CC0 ou CC BY
+  4.0) et son auteur.
+
 - **Un vrai guidage dans la vue en voiture** (27 novembre). Une destination
   se choisit dans la page (bouton du drapeau : la recherche de la page de la
   scène, désormais partagée dans `js/commun/recherche.js`) ou depuis la fiche

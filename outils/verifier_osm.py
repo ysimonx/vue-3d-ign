@@ -24,7 +24,9 @@ import time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from vue3d.eoliennes import eoliennes_pour_emprise, fetch_eoliennes, position
-from vue3d.monuments import _lignes, fetch_monuments, monuments_pour_emprise
+from vue3d.modeles3d import modeles_pour_emprise
+from vue3d.modeles3d import requete as requete_modeles
+from vue3d.monuments import _lignes, fetch_monuments, interroger_overpass, monuments_pour_emprise
 from vue3d.osm_local import COUCHES, lecteur
 from vue3d.scene import emprise, emprise_anneau, point_normalise
 from vue3d.signalisation import _requete_bloc as requete_signaux
@@ -35,7 +37,9 @@ from vue3d.vitesses import lambert93, overpass, rectangle_bloc, voies_du_bloc
 
 LIEUX = [("Strasbourg, cathédrale", 48.5818, 7.7510), ("Lyon, Fourvière", 45.7623, 4.8223),
          ("Aix-en-Provence, Rotonde", 43.5263, 5.4454), ("Ajaccio, port", 41.9192, 8.7386),
-         ("Fruges, parc éolien", 50.5285, 2.0850)]
+         ("Fruges, parc éolien", 50.5285, 2.0850),
+         # Le seul des lieux qui porte un modèle 3D (`3dmr=4`, way/5013364).
+         ("Paris, tour Eiffel", 48.8583, 2.2945)]
 
 
 # Part d'éléments qui peuvent différer d'Overpass : la base a un ou deux jours de
@@ -43,9 +47,9 @@ LIEUX = [("Strasbourg, cathédrale", 48.5818, 7.7510), ("Lyon, Fourvière", 45.7
 # et 4 733 éléments, 3 voies de Strasbourg sur 773 (0,4 %), modifiées depuis, et
 # aucune ailleurs. 2 % laisse passer une ville très éditée, pas une base fausse.
 ECART_ADMIS = 0.02
-# Questions qui doivent avoir eu une réponse, sur vingt, pour conclure : la
-# moitié, comme quand il y en avait douze.
-QUESTIONS_MIN = 10
+# Questions qui doivent avoir eu une réponse, sur trente, pour conclure : la
+# moitié, comme quand il y en avait douze, puis vingt.
+QUESTIONS_MIN = 15
 # Part de chaque couche de la base en service qu'une nouvelle base doit garder :
 # OpenStreetMap ne perd pas 5 % de ses voies en un mois, un extrait tronqué si.
 VOLUME_MIN = 0.95
@@ -144,6 +148,8 @@ def main():
             questions = [
                 ("monuments", lambda: fetch_monuments(*bbox, extrait=False), base.monuments, bbox,
                  lambda r: monuments_pour_emprise(*bbox, r, {"features": []})),
+                ("modèles 3D", lambda: interroger_overpass(requete_modeles(*bbox)), base.modeles, bbox,
+                 modeles_pour_emprise),
                 ("éoliennes", eoliennes_direct, base.eoliennes, anneau,
                  lambda r: eoliennes_pour_emprise(*anneau, r)),
                 ("limites", lambda: overpass(requete_voies(*bloc)), base.voies, rectangle_bloc(*bloc), voies_du_bloc),

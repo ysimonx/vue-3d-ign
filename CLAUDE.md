@@ -42,7 +42,7 @@ node outils/essai-guidage.mjs "http://localhost:8080/voiture?simu=1&lat=43.5263&
 ```
 vue3d/
   app.py        l'application Flask et l'état du service (cache, stocks, quotas) ; quota de scènes neuves par IP (VUE3D_QUOTA, VUE3D_PROXY derrière un proxy)
-  routes/       les routes, un blueprint par page : scene.py (/, /api/scene, /api/ortho, /api/monuments, /api/eoliennes, /api/ouvrages, /api/nuage, /api/piscines, /api/navires, /api/vehicules, /api/panneaux, /api/roofer, /api/dpe, /api/dvf, /api/bornes, /api/solaire, /api/avancement, POST /api/reconstruire, GET et POST /api/avis), voiture.py (/voiture, /api/carre, /api/vegetation, /api/vitesses, /api/signalisation, /api/bornes-bloc, POST /api/signalement), service.py (/api/tuile, /api/sante)
+  routes/       les routes, un blueprint par page : scene.py (/, /api/scene, /api/ortho, /api/monuments, /api/modeles, /api/eoliennes, /api/ouvrages, /api/nuage, /api/piscines, /api/navires, /api/vehicules, /api/panneaux, /api/roofer, /api/dpe, /api/dvf, /api/bornes, /api/solaire, /api/avancement, POST /api/reconstruire, GET et POST /api/avis), voiture.py (/voiture, /api/carre, /api/vegetation, /api/vitesses, /api/signalisation, /api/bornes-bloc, POST /api/signalement), service.py (/api/tuile, /api/sante)
   scene.py      assemblage d'une scène, cache disque par point arrondi
   couches.py    lecture WFS (bâtiments, végétation, BD Forêt, routes)
   batiments.py  bâtiments découpés sur l'emprise, en retrait du bord
@@ -60,12 +60,13 @@ vue3d/
   eoliennes.py  éoliennes OSM (power=generator, wind) sur l'anneau : couche à part ; height = bout de pale, paire de dimensions la plus vraisemblable, replis par classe de puissance (`estime`) ; blocs de 0,05° (BlocsEoliennes, héritée de BlocsMonuments), table de la base locale
   ouvrages.py   murs, ponts, voies ferrées, terrains de sport : couche à part, chargée après la scène
   nuage.py      bâti du nuage de points LiDAR HD (dalles COPC lues par plages, via geopf) ; ouvrages ajourés en points : couche à part, lue en deux temps (carré proche, puis zone entière)
+  modeles3d.py  modèles 3D du 3D Model Repository (tag OSM `3dmr`) : où ils sont (/api/modeles), lus à chaque visite et jamais gardés, base locale (table `modeles`) sinon Overpass gardé une heure en mémoire ; la page lit le `.glb` à 3dmr.eu (couches/modeles3d.js) et cache ce qu'il recouvre
   vehicules.py  véhicules, piscines et navires lus sur l'orthophoto par un réseau ONNX : couche à part, optionnelle (VUE3D_VEHICULES) ; les navires gardés sur l'eau, mer comprise (communes BD TOPO, RGE ALTI)
   releves.py    détections gardées par rectangle de terrain (cache/releves/) : un point décalé ne détecte que la bande nouvelle
   solaire.py    année type de PVGIS (direct, diffus, global des 8 760 heures) : couche à part, lue au clic seulement, datée ; l'ensoleillement des toits se calcule dans la page, sur le GPU (couches/solaire.js)
   panneaux.py   panneaux solaires du registre OpenPVMapper (SQLite R-tree) : couche à part, optionnelle (VUE3D_PANNEAUX)
   roofer.py     toits de roofer (3DBAG, GPLv3, lancé à part : image Docker ou exécutable) sur le nuage LiDAR HD (sol et bâti) et les emprises de la scène, pour comparer : couche à part, optionnelle (VUE3D_ROOFER), zones de 1 000 m au plus
-  osm_local.py  OpenStreetMap sans Overpass : base SQLite R-tree des parties, des limites et de la signalisation, aux réponses de la forme d'Overpass ; optionnelle (VUE3D_OSM), sans elle le service interroge Overpass
+  osm_local.py  OpenStreetMap sans Overpass : base SQLite R-tree des parties, des modèles 3D, des limites et de la signalisation, aux réponses de la forme d'Overpass ; optionnelle (VUE3D_OSM), sans elle le service interroge Overpass
   dpe.py        DPE de l'ADEME rattachés aux bâtiments (RNB, sinon adresse à 5 m) : couche à part, lue au clic seulement, datée
   dvf.py        ventes DVF (fichiers Etalab) jointes aux parcelles du cadastre IGN : couche à part, lue au clic seulement, datée
   bornes.py     bornes de recharge (Base nationale des IRVE, API tabulaire de data.gouv.fr) réunies par station : couche à part, lue au clic seulement, datée ; pour la voiture, par bloc de 4 km (cache/carres/bornes-v1/), relu après 7 jours

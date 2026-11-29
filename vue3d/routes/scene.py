@@ -5,6 +5,8 @@
     GET /api/scene?lat=…&lon=…     la scène, JSON gzippé (construite au besoin)
     GET /api/ortho?lat=…&lon=…     l'orthophoto de la scène, en JPEG
     GET /api/monuments?lat=…&lon=…   la couche des monuments OSM, JSON gzippé
+    GET /api/modeles?lat=…&lon=…     les modèles 3D (tag OSM `3dmr`) de l'emprise, lus à
+                                   chaque demande, jamais gardés
     GET /api/eoliennes?lat=…&lon=…   les éoliennes OSM de l'anneau, JSON gzippé
     GET /api/ouvrages?lat=…&lon=…    la couche des ouvrages BD TOPO, JSON gzippé
     GET /api/nuage?lat=…&lon=…       le bâti du nuage LiDAR HD, JSON gzippé
@@ -35,13 +37,14 @@ import secrets
 from flask import Blueprint, current_app, jsonify, request, send_from_directory
 
 from ..avis import AVIS_OCTETS_MAX, AvisComplets, AvisInvalide
+from ..modeles3d import ModelesIndisponibles, modeles_pour_emprise
 from ..scene import (NOM_BORNES, NOM_DPE, NOM_DVF, NOM_EOLIENNES, NOM_MONUMENTS, NOM_NUAGE, NOM_NUAGE_PROCHE,
                      NOM_ORTHO, NOM_OUVRAGES, NOM_PANNEAUX, NOM_ROOFER, NOM_SCENE, NOM_SOLAIRE, BornesIndisponibles,
                      DpeIndisponibles, DvfIndisponible, EoliennesIndisponibles, HorsEmprise,
                      MonumentsIndisponibles,
                      NuageIndisponible, OuvragesIndisponibles, PanneauxIndisponibles,
                      ReconstructionRefusee, RooferIndisponible, SceneIncomplete, SolaireIndisponible, VehiculesDesactives,
-                     VehiculesIndisponibles, nom_scene, point_normalise, zone_normalisee)
+                     VehiculesIndisponibles, emprise, nom_scene, point_normalise, zone_normalisee)
 from ..vehicules import MODE_PAR_DEFAUT
 from .reponses import erreur, refus_intersite, servir_gzip
 
@@ -64,11 +67,12 @@ def point():
         return None
 
 
-def blueprint(cache, construire, quota, avis, quota_avis):
+def blueprint(cache, construire, quota, avis, quota_avis, lire_modeles):
     """Les routes de la scène. `cache` : le Cache des scènes (vue3d/scene.py) ;
     `construire` : la construction d'une scène, injectable ; `quota` : le
     Quota des scènes neuves, ou None sans limite ; `avis` et `quota_avis` :
-    les avis sur le rendu (vue3d/avis.py) et leur Quota, ou None."""
+    les avis sur le rendu (vue3d/avis.py) et leur Quota, ou None ;
+    `lire_modeles` : (emprise) -> les éléments `3dmr`, de la forme d'Overpass."""
     bp = Blueprint("scene", __name__)
 
     def refus_quota(lat, lon, zone, reconstruction=False):
@@ -240,6 +244,28 @@ def blueprint(cache, construire, quota, avis, quota_avis):
         """La couche OSM, demandée par la page une fois la scène affichée :
         `null` quand l'emprise n'a aucune partie, le cas de presque partout."""
         return couche(NOM_MONUMENTS)
+
+    @bp.get("/api/modeles")
+    def modeles():
+        """Les modèles 3D de l'emprise de la scène (vue3d/modeles3d.py). Ni la
+        scène ni le quota : la liste ne lit qu'OpenStreetMap, et ne se garde
+        pas, pour qu'un modèle publié depuis la première visite apparaisse."""
+        p = point()
+        if p is None:
+            return erreur(400, MESSAGE_POINT)
+        lat, lon, zone = p
+        try:
+            lat, lon = point_normalise(lat, lon)
+            brut = lire_modeles(*emprise(lat, lon, zone))
+        except HorsEmprise as exc:
+            return erreur(422, str(exc))
+        except ModelesIndisponibles as exc:
+            current_app.logger.warning("Modèles 3D indisponibles pour %s : %s", (lat, lon, zone), exc)
+            return erreur(503, f"OpenStreetMap n'a pas répondu ({exc}) : les monuments restent en "
+                          "blocs. Réessayez dans quelques instants.")
+        reponse = jsonify({"modeles": modeles_pour_emprise(brut)})
+        reponse.headers["Cache-Control"] = "no-store"
+        return reponse
 
     @bp.get("/api/eoliennes")
     def eoliennes():

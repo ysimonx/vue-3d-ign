@@ -1,6 +1,7 @@
 // Les crédits des données, selon ce que la vue affiche.
 
 import { MONUMENTS, monumentsActifs } from '../batiments/etat.js';
+import { echapper } from '../socle/chargement.js';
 
 // La Licence Ouverte impose de citer la source ; le repli de relief mondial
 // impose de citer ses producteurs. Le texte suit les sources réellement
@@ -27,11 +28,22 @@ export function majCredits() {
         html += ' · Relief : <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md"'
             + ' target="_blank" rel="noopener">Mapzen Terrain Tiles</a>, EU-DEM © Copernicus';
     }
-    // ODbL : les monuments et les éoliennes (vue3d/monuments.py, vue3d/eoliennes.py).
-    const osm = [monumentsActifs && MONUMENTS && 'Monuments 3D', cite('eoliennes') && 'éoliennes'].filter(Boolean);
+    // ODbL : les monuments, l'emplacement des modèles 3D et les éoliennes
+    // (vue3d/monuments.py, vue3d/modeles3d.py, vue3d/eoliennes.py).
+    const modeles = cite('modeles3d');
+    const osm = [monumentsActifs && (MONUMENTS || modeles) && 'Monuments 3D',
+                 cite('eoliennes') && 'éoliennes'].filter(Boolean);
     if (osm.length) {
         html += ` · ${osm.join(', ').replace(/^./, c => c.toUpperCase())} © <a href="https://www.openstreetmap.org/copyright"`
             + ' target="_blank" rel="noopener">contributeurs OpenStreetMap</a>, ODbL';
+    }
+    // Chaque modèle de 3dmr.eu a sa licence, CC0 ou CC BY 4.0 : celle-ci
+    // demande le nom de l'auteur, que sa page donne aussi.
+    if (modeles) {
+        html += ' · Modèles 3D : ' + modeles.map(({ id, titre, auteur, licence }) =>
+            `<a href="https://3dmr.eu/model/${id}" target="_blank" rel="noopener">${echapper(titre || `n° ${id}`)}</a>`
+            + (auteur ? ` © ${echapper(auteur)}` : '') + ` (${echapper(licence)})`)
+            .join(', ') + ', <a href="https://3dmr.eu/" target="_blank" rel="noopener">3D Model Repository</a>';
     }
     if (cite('panneaux')) {
         html += ' · Panneaux solaires © <a href="https://doi.org/10.5281/zenodo.19188878"'

@@ -38,6 +38,11 @@
 // - écarts des points du nuage aux toits (ecartsSousToits) : un point sous un
 //   toit plat, sous un pan, sous deux triangles superposés (le plus haut),
 //   hors de tout toit, sous un pignon vertical, dans une cour.
+// - modèles 3D de 3dmr.eu (rotationModele, fondreParMateriau, partProche) : la
+//   face d'un modèle générique tournée vers sa `direction`, celle d'un modèle
+//   unique vers le sud ; les maillages fondus par matériau gardent chaque
+//   triangle à sa place et tourné du même côté, symétries comprises ; ce
+//   qu'une emprise couvre aux deux tiers à 5 m près est caché, le reste non.
 //
 // Sort en erreur si un contrôle est manqué, après les avoir tous faits.
 import * as THREE from 'three';
@@ -794,6 +799,108 @@ for (const [nom, hMoyeu, dRotor] of machines) {
               + `mât de ${rayonPiedMat(hMoyeu).toFixed(2)} m au pied, pale à ${bas.toFixed(1)} m du sol au plus bas, `
               + `à ${(recul - rayonPiedMat(hMoyeu)).toFixed(2)} m du pied du mât`);
   tout = tout && ok;
+}
+}
+
+// --- Modèles 3D --------------------------------------------------------------------
+{
+const { mergeGeometries } = await import('three/examples/jsm/utils/BufferGeometryUtils.js');
+const src = sourceDesModules('scene');
+const extraireDe = (nom) => {
+  const i = src.indexOf(`function ${nom}(`);
+  if (i < 0) throw new Error('introuvable dans la page : ' + nom);
+  let n = 0;
+  for (let j = src.indexOf('{', src.indexOf(')', i)); j < src.length; j++) {
+    if (src[j] === '{') n++;
+    else if (src[j] === '}' && --n === 0) return src.slice(i, j + 1);
+  }
+};
+const fonctions = ['rotationModele', 'retournerFaces', 'fondreParMateriau', 'distanceAuSegment', 'procheDUneZone',
+                   'partProche', 'pointDansAnneau'];
+const { rotationModele, fondreParMateriau, partProche } = new Function('THREE', 'mergeGeometries',
+  fonctions.map(extraireDe).join('\n') + `\nreturn { ${fonctions.join(', ')} };`)(THREE, mergeGeometries);
+
+// La face (+Z du modèle) dans la scène : x à l'est, z au sud.
+const face = (unique, direction) => {
+  const o = new THREE.Object3D();
+  o.rotation.y = rotationModele(unique, direction);
+  o.updateMatrixWorld();
+  return new THREE.Vector3(0, 0, 1).applyMatrix4(o.matrixWorld);
+};
+let ok = true;
+for (const cap of [0, 45, 90, 135, 180, 270, 337.5]) {
+  const v = face(false, cap), r = cap * Math.PI / 180;
+  ok = ok && Math.abs(v.x - Math.sin(r)) < 1e-9 && Math.abs(v.z + Math.cos(r)) < 1e-9 && Math.abs(v.y) < 1e-9;
+}
+const sud = face(true, 90);
+ok = ok && Math.abs(sud.z - 1) < 1e-9 && face(false, null).z === 1;
+console.log(`${ok ? 'OK ' : 'KO '} modèles 3D : face d'un générique vers sa direction, d'un unique vers le sud`);
+tout = tout && ok;
+
+// Trois maillages, deux d'un même matériau, un retourné par une symétrie,
+// dans un groupe tourné et déplacé : fondus, chaque triangle est à sa place,
+// sa normale de sommet du même côté que celle que donne son ordre.
+const racine = new THREE.Group();
+racine.position.set(3, 1, -2);
+racine.rotation.y = 0.7;
+const pierre = new THREE.MeshStandardMaterial(), ardoise = new THREE.MeshStandardMaterial();
+const a = new THREE.Mesh(new THREE.BoxGeometry(2, 3, 4), pierre);
+const b = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 5, 12), pierre);
+b.position.set(6, 0, 0);
+const c = new THREE.Mesh(new THREE.ConeGeometry(2, 3, 8), ardoise);
+c.position.set(0, 4, 0);
+c.scale.set(-1, 1, 1);
+racine.add(a, b, c);
+const triangles = (objet) => {
+  const sortie = [];
+  objet.updateMatrixWorld(true);
+  objet.traverse(o => {
+    if (!o.isMesh) return;
+    const g = o.geometry, pos = g.attributes.position, nor = g.attributes.normal, idx = g.index;
+    const n = idx ? idx.count : pos.count, miroir = o.matrixWorld.determinant() < 0;
+    const normales = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
+    for (let i = 0; i < n; i += 3) {
+      const k = [0, 1, 2].map(d => idx ? idx.getX(i + d) : i + d);
+      if (miroir && objet === racine) [k[1], k[2]] = [k[2], k[1]];
+      const p = k.map(j => new THREE.Vector3().fromBufferAttribute(pos, j).applyMatrix4(o.matrixWorld));
+      const ordre = new THREE.Vector3().subVectors(p[1], p[0]).cross(new THREE.Vector3().subVectors(p[2], p[0]));
+      const normale = new THREE.Vector3().fromBufferAttribute(nor, k[0]).applyMatrix3(normales);
+      sortie.push({ cle: p.map(q => q.toArray().map(x => x.toFixed(4)).join(',')).sort().join('|'),
+                    dehors: ordre.lengthSq() < 1e-12 || ordre.dot(normale) > 0 });
+    }
+  });
+  return sortie;
+};
+const avant = triangles(racine);
+const fondu = fondreParMateriau(racine);
+const apres = triangles(fondu);
+const cles = new Set(avant.map(x => x.cle));
+const maillages = fondu.children.length;
+ok = apres.length === avant.length && apres.every(x => cles.has(x.cle)) && apres.every(x => x.dehors)
+  && maillages === 2 && fondu.children.every(m => m.castShadow && m.receiveShadow);
+console.log(`${ok ? 'OK ' : 'KO '} modèles 3D : 3 maillages fondus en ${maillages}, ${apres.length} triangles sur ${avant.length}, `
+            + `${apres.filter(x => !x.dehors).length} retourné(s)`);
+tout = tout && ok;
+
+// Une emprise carrée de 100 m ; les bâtiments, en mètres.
+const carre = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
+const zones = [{ anneau: carre(0, 0, 100, 100), x0: 0, y0: 0, x1: 100, y1: 100 }];
+const cas = [
+  ['dedans', carre(10, 10, 30, 30), 1],
+  ['de 1 à 4 m au-delà du bord', carre(101, 40, 104, 60), 1],
+  ['de 3 à 10 m au-delà du bord', carre(103, 40, 110, 60), 'moins'],
+  ['à 20 m', carre(120, 40, 140, 60), 0],
+  ['à cheval, 40 % dedans', carre(80, 40, 130, 60), 'moins'],
+  ['à cheval, 80 % dedans', carre(60, 40, 110, 60), 'plus'],
+  ['étroit, 0,2 m', carre(50, 10, 50.2, 90), 1],
+];
+for (const [nom, anneau, attendu] of cas) {
+  const part = partProche(anneau, zones, 5);
+  const bon = attendu === 'moins' ? part < 2 / 3 && part > 0
+    : attendu === 'plus' ? part >= 2 / 3 && part < 1 : Math.abs(part - attendu) < 1e-9;
+  console.log(`${bon ? 'OK ' : 'KO '} modèles 3D : bâtiment ${nom}, ${Math.round(100 * part)} % couvert`
+              + `${part >= 2 / 3 ? ', caché' : ', dessiné'}`);
+  tout = tout && bon;
 }
 }
 

@@ -30,6 +30,7 @@ import './couches/constructions.js';
 import { chargerEoliennes } from './couches/eoliennes.js';
 import { chargerOuvrages } from './couches/ouvrages.js';
 import { chargerNuage } from './couches/nuage.js';
+import { chargerModeles } from './couches/modeles3d.js';
 import './couches/ecarts-toits.js';
 import { chargerDetections } from './couches/detections.js';
 import { chargerPanneaux } from './couches/panneaux.js';
@@ -78,6 +79,7 @@ quandLesBatimentsArrivent(features => {
     // ce chaînage plutôt qu'un chargement en parallèle.
     activerVegetation();
     chargerMonuments();
+    chargerModeles();
     chargerEoliennes();
     chargerOuvrages();
     chargerNuage();

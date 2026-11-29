@@ -6,7 +6,7 @@ import { requete } from '../socle/chargement.js';
 import { toLocal } from '../socle/projection.js';
 import {
     MAT_CONTOUR_CIBLE, MAT_VOISIN, groupeBatiments, meshes, TOITS, TOITS_SOURCE, MONUMENTS,
-    monumentsActifs, toitsEnPente, CIBLE, poserMonuments,
+    monumentsActifs, toitsEnPente, CIBLE, poserMonuments, masqueParModele,
 } from './etat.js';
 import { rectangleMin } from '../geometrie/polygones.js';
 import { geometrieToitDecoupe, poserToit, poserDessus, anneauVersShape } from './toits.js';
@@ -53,8 +53,9 @@ export async function chargerMonuments(essai = 1) {
         // Des parties, mais aucune à dessiner : à Versailles, la seule de
         // l'emprise est dans un bâtiment que le LiDAR mesure. Ni bouton ni
         // crédit alors — ils annonçaient une couche que la vue ne montre pas.
+        // Celles qu'un modèle 3D cache comptent : le bouton le retire.
         const remplaces = batimentsRemplaces();
-        if (!m.parties.some(partie => partieDessinee(partie, remplaces))) { poserMonuments(null); return; }
+        if (!m.parties.some(partie => partieDessinee(partie, remplaces, false))) { poserMonuments(null); return; }
         const b = document.getElementById('t-monuments');
         b.hidden = false;
         b.classList.toggle('on', monumentsActifs);
@@ -139,9 +140,14 @@ export function batimentsRemplaces() {
     }));
 }
 
-/** Une partie OSM est-elle dessinée ? Avec LiDAR, celles des seuls bâtiments repris à OSM. */
-function partieDessinee(partie, remplaces) {
+/**
+ * Une partie OSM est-elle dessinée ? Avec LiDAR, celles des seuls bâtiments
+ * repris à OSM ; jamais sous un modèle 3D affiché (couches/modeles3d), sauf
+ * à ne pas en tenir compte (`sousLesModeles`).
+ */
+function partieDessinee(partie, remplaces, sousLesModeles = true) {
     if (!partie.contour || partie.contour.length < 4) return false;
+    if (sousLesModeles && masqueParModele(partie.contour)) return false;
     if (partie.bat && ajouresNuage.has(partie.bat)) return false;     // en points (chargerNuage)
     return TOITS_SOURCE !== 'lidar_hd' || !!(partie.bat && remplaces && remplaces.has(partie.bat));
 }

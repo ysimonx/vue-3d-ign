@@ -7,7 +7,7 @@ import { toLocal } from '../socle/projection.js';
 import {
     MAT_CIBLE, MAT_CONTOUR_CIBLE, MAT_VOISIN, MAT_TOIT_VOISIN, MAT_TOIT_SURFACE, MAT_INCONNU,
     groupeBatiments, meshes, meshesToits, TOITS, TOITS_SOURCE, TOITS_GRILLE, toitsEnPente,
-    toitsMesures, CIBLE, poserRedessinDesBatiments,
+    toitsMesures, CIBLE, poserRedessinDesBatiments, masqueParModele,
 } from './etat.js';
 import { rectangleSelonAxe, rectangleMin } from '../geometrie/polygones.js';
 import {
@@ -43,6 +43,9 @@ export function construire(features, toitsEnPente) {
 
     for (const f of features) {
         const p = f.properties || {};
+        // Sous un modèle 3D (couches/modeles3d), rien : le modèle le montre,
+        // ouvrage ajouré compris.
+        if (featureMasquee(f)) continue;
         // Un ouvrage ajouré est dessiné en points (chargerNuage) : il ne garde
         // qu'un volume invisible, pour la fiche. Avant les parties OSM, qui ne
         // le dessinent pas non plus (partieDessinee).
@@ -255,6 +258,12 @@ export function construire(features, toitsEnPente) {
     // et leur écart au nuage se refait.
     if (panneauxPoses && panneauxPoses.length) placerPanneaux();
     if (pointsNuage) verifierToits();
+}
+
+/** Toutes les emprises du bâtiment sont-elles sous un modèle 3D ? */
+function featureMasquee(f) {
+    const polygones = polygonesDe(f.geometry);
+    return polygones.length > 0 && polygones.every(({ anneau }) => masqueParModele(anneau));
 }
 
 /**

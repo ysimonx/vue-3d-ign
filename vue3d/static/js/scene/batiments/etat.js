@@ -3,6 +3,8 @@
 
 import * as THREE from 'three';
 import { scene } from '../socle/rendu.js';
+import { toLocal } from '../socle/projection.js';
+import { partProche } from '../geometrie/polygones.js';
 
 export const MAT_CIBLE = new THREE.MeshStandardMaterial({ color: 0xc9a88a, roughness: 0.8, flatShading: true });
 export const MAT_CONTOUR_CIBLE = new THREE.LineBasicMaterial({ color: 0xff8a00 });
@@ -59,7 +61,31 @@ export function poserToits(toits) {
     TOITS_COUVERT = toits.couvert || (toits.ortho ? 'orthophoto' : null);
 }
 export function poserMonuments(m) { MONUMENTS = m; }
-export function basculerMonuments() { monumentsActifs = !monumentsActifs; }
+// Ce qui suit le bouton des monuments sans être reconstruit avec les
+// bâtiments : les modèles 3D (couches/modeles3d), qui s'y inscrivent.
+const suivisMonuments = [];
+export function suivreMonuments(fn) { suivisMonuments.push(fn); }
+export function basculerMonuments() {
+    monumentsActifs = !monumentsActifs;
+    for (const fn of suivisMonuments) fn();
+}
+
+// Les emprises des modèles 3D posés (couches/modeles3d), en mètres locaux :
+// { anneau, x0, y0, x1, y1 }. Ce qu'elles couvrent n'est pas dessiné tant que
+// les monuments le sont : bâtiments BD TOPO, mesurés au LiDAR ou non, et
+// parties OSM. La règle des parties qui remplacent un bâtiment
+// (vue3d/monuments.py, mesurée sur l'abbaye du Mont-Saint-Michel) : les deux
+// tiers de l'emprise à moins de 5 m de celle du modèle.
+export const MODELE_MARGE_M = 5;
+export const MODELE_PART = 2 / 3;
+export let ZONES_MODELES = [];
+export function poserZonesModeles(zones) { ZONES_MODELES = zones; }
+/** Un anneau [[lon, lat], …] est-il couvert par un modèle 3D affiché ? */
+export function masqueParModele(anneau) {
+    if (!monumentsActifs || !ZONES_MODELES.length || !anneau || anneau.length < 4) return false;
+    return partProche(anneau.map(([lon, lat]) => toLocal(lon, lat)), ZONES_MODELES, MODELE_MARGE_M)
+        >= MODELE_PART;
+}
 export function basculerToitsEnPente() { toitsEnPente = !toitsEnPente; }
 export function basculerToitsMesures() { toitsMesures = !toitsMesures; }
 export function poserCible(c) { CIBLE = c; }

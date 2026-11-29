@@ -11,6 +11,7 @@ import { vegPrete } from '../vegetation/etat.js';
 import { rebaserBatiments, sourceRelief } from '../terrain/relief.js';
 import { portDe, aUnTronc, gabaritHouppier, ajouterHouppierSimple } from '../vegetation/formes.js';
 import { vegetationDessinee } from '../vegetation/couche.js';
+import { modelesAffiches, placerModeles, licenceModele } from '../couches/modeles3d.js';
 import { versLambert93, facettesIfc, trianglesRelief, trianglesTronc } from './ifc.js';
 
 // Couleurs des maillages exportés : un contexte en volumes clairs, comme une
@@ -54,16 +55,17 @@ export function modeleExport(options) {
         return [e - origine.x, n - origine.y, y + altitudeRef - origine.z];
     };
     const elements = [];
-    const compte = { batiments: 0, arbres: 0, masses: 0, maille: null, osm: false };
+    const compte = { batiments: 0, arbres: 0, masses: 0, maille: null, osm: false, modeles: [] };
 
     if (options.batiments) {
         // Remis sans exagération le temps de la lecture : rebaserBatiments ne
         // touche qu'à leur position et à leur échelle verticale.
         const exag = exagVert, avecRelief = relief;
         reglerRelief(true, 1);
-        const parBatiment = new Map();
+        const parBatiment = new Map(), modeles = [];
         try {
             rebaserBatiments();
+            placerModeles();
             // La vue enfonce la base d'ENFONCEMENT sous le terrain, et le haut
             // avec elle : seuls les toits mesurés le rattrapent
             // (geometriesPans, geometriesSurface). L'export rend aux autres
@@ -100,9 +102,26 @@ export function modeleExport(options) {
                     tri.push(...versIfc(v.x, v.y, v.z));
                 }
             }
+            // Les modèles 3D, à la place des volumes qu'ils cachent : chacun en
+            // un élément, tous ses maillages ensemble.
+            for (const { m, info, pivot } of modelesAffiches()) {
+                pivot.updateMatrixWorld(true);
+                const tri = [];
+                pivot.traverse(o => {
+                    if (!o.isMesh) return;
+                    const pos = o.geometry.attributes.position, idx = o.geometry.index;
+                    const nb = idx ? idx.count : pos.count;
+                    for (let i = 0; i < nb; i++) {
+                        v.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(o.matrixWorld);
+                        tri.push(...versIfc(v.x, v.y, v.z));
+                    }
+                });
+                modeles.push({ m, info, facettes: facettesIfc(tri) });
+            }
         } finally {
             reglerRelief(avecRelief, exag);
             rebaserBatiments();
+            placerModeles();
             groupeBatiments.updateMatrixWorld(true);
         }
         for (const b of parBatiment.values()) {
@@ -143,6 +162,36 @@ export function modeleExport(options) {
                 parties: parties.map(({ nom }) => ({ nom })),
                 maillages: parties.flatMap(({ murs, toit }, partie) =>
                     [{ style: 'murs', facettes: murs, partie }, { style: 'toit', facettes: toit, partie }]),
+            });
+        }
+        for (const { m, info, facettes } of modeles) {
+            let zMin = Infinity, zMax = -Infinity;
+            for (let i = 2; i < facettes.points.length; i += 3) {
+                zMin = Math.min(zMin, facettes.points[i]); zMax = Math.max(zMax, facettes.points[i]);
+            }
+            if (!Number.isFinite(zMin)) continue;
+            // L'origine du modèle est posée sur le relief, sans enfoncement.
+            const sol = zMin + origine.z, licence = licenceModele(info).nom;
+            compte.batiments++;
+            compte.modeles.push(`${info.title || m.nom || `n° ${m.id}`} (3dmr.eu n° ${m.id}`
+                                + `${info.nomAuteur ? `, ${info.nomAuteur}` : ''}, ${licence})`);
+            elements.push({
+                cle: 'modele|' + m.cle,
+                genre: 'batiment',
+                nom: m.nom || info.title || 'Monument',
+                description: `Modèle 3D n° ${m.id} de 3dmr.eu (${licence}), à la place des volumes qu'il recouvre`,
+                tag: m.cle,
+                proprietes: { nom: 'VueIGN_Batiment', valeurs: [
+                    ['IdentifiantOSM', 'IFCIDENTIFIER', m.cle],
+                    ['Modele3DMR', 'IFCIDENTIFIER', `${m.id}/${info.revision}`],
+                    ['Licence', 'IFCLABEL', licence],
+                    ['Auteur', 'IFCLABEL', info.nomAuteur],
+                    ['AltitudeSol', 'IFCLENGTHMEASURE', sol],
+                    ['Hauteur', 'IFCLENGTHMEASURE', zMax + origine.z - sol],
+                    ['SourceHauteur', 'IFCLABEL', 'modèle 3D de 3dmr.eu'],
+                ] },
+                parties: [{ nom: m.nom }],
+                maillages: [{ style: 'murs', facettes, partie: 0 }],
             });
         }
     }
@@ -220,6 +269,7 @@ export function modeleExport(options) {
         + (rgeAlti ? ', RGE ALTI' : '') + '), Licence Ouverte 2.0'];
     if (!rgeAlti && sourceRelief) credits.push(`relief : ${sourceRelief} (Mapzen Terrain Tiles, EU-DEM © Copernicus)`);
     if (compte.osm) credits.push('parties de monuments © contributeurs OpenStreetMap, ODbL');
+    if (compte.modeles.length) credits.push(`modèles 3D du 3D Model Repository : ${compte.modeles.join(', ')}`);
     return {
         base: `vue3d-${LAT0}-${LON0}-z${ZONE}`,
         horodatage: new Date().toISOString().slice(0, 19),

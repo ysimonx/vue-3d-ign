@@ -36,6 +36,8 @@ from .carres import (CARRES_PAR_HEURE, VEGETATION_VERSION, CarreIndisponible, Ca
 from .dpe import fetch_dpe
 from .dvf import fetch_dvf
 from .eoliennes import BlocsEoliennes
+from .modeles3d import LecteurOverpass as LecteurModeles
+from .modeles3d import aucun_modele
 from .monuments import BlocsMonuments, attente_overpass
 from .nuage import fetch_nuage
 from .osm_local import lecteur as lecteur_osm
@@ -131,7 +133,8 @@ def creer_app(dossier_cache=None, construire=construire_scene, lire_monuments=No
               dossier_tuiles=None,
               lire_bornes=fetch_bornes, lire_carre=fetch_carre, quota_carres=None,
               lire_vegetation=fetch_vegetation, lire_vitesses=None, lire_signalisation=None,
-              lire_solaire=fetch_solaire, osm=None, lire_eoliennes=None, lire_roofer=None):
+              lire_solaire=fetch_solaire, osm=None, lire_eoliennes=None, lire_roofer=None,
+              lire_modeles=None):
     """`construire`, `lire_monuments`, `lire_eoliennes`, `lire_ouvrages`, `lire_vehicules`,
     `lire_panneaux`, `lire_nuage`, `lire_dpe`, `lire_dvf`, `lire_mer`,
     `lire_bornes` et `lire_solaire` sont injectables
@@ -144,6 +147,9 @@ def creer_app(dossier_cache=None, construire=construire_scene, lire_monuments=No
     `osm` : de `osm_local.lecteur()`, à la place d'Overpass ; None, Overpass.
     `lire_eoliennes` : (emprise) -> réponse Overpass des éoliennes ; None : de
     la base `osm` si elle les a, sinon d'Overpass, par bloc gardé dans le cache.
+    `lire_modeles` : (emprise) -> réponse Overpass des éléments `3dmr` ; None :
+    de la base `osm`, aucun si elle ne les a pas, sinon d'Overpass, gardés une
+    heure en mémoire (vue3d/modeles3d.py).
     `lire_tuile` : (couche, z, x, y) -> octets d'une tuile WMTS de l'IGN.
     `quota` : scènes neuves par heure et par adresse IP, 0 sans limite ;
     `proxy` : proxys devant le service, dont on croit `X-Forwarded-For`.
@@ -189,6 +195,11 @@ def creer_app(dossier_cache=None, construire=construire_scene, lire_monuments=No
         # Une base d'avant les éoliennes reste bonne pour le reste : elles se
         # lisent alors à Overpass, jusqu'à la base suivante.
         lire_eoliennes = osm.eoliennes if osm and osm.a_les_eoliennes else BlocsEoliennes(dossier)
+    if lire_modeles is None:
+        # Une base d'avant les modèles n'en montre aucun jusqu'à la suivante :
+        # les demander à Overpass à chaque visite referait de lui la source
+        # la plus lente de la prod (vue3d/osm_local.py).
+        lire_modeles = (osm.modeles if osm.a_les_modeles else aucun_modele) if osm else LecteurModeles()
     cache = Cache(dossier, lire_monuments=lire_monuments, lire_eoliennes=lire_eoliennes,
                   lire_ouvrages=lire_ouvrages, lire_vehicules=lire_vehicules, lire_panneaux=lire_panneaux,
                   lire_nuage=lire_nuage, lire_dpe=lire_dpe, lire_dvf=lire_dvf,
@@ -244,7 +255,7 @@ def creer_app(dossier_cache=None, construire=construire_scene, lire_monuments=No
     avis = Avis(os.path.join(cache.dossier, "avis"))
     quota_avis = Quota(AVIS_PAR_HEURE) if quota else None
 
-    app.register_blueprint(routes_scene.blueprint(cache, construire, quota, avis, quota_avis))
+    app.register_blueprint(routes_scene.blueprint(cache, construire, quota, avis, quota_avis, lire_modeles))
     app.register_blueprint(routes_voiture.blueprint(
         carres, vegetations, vitesses, signalisation, quota_carres, blocs_bornes, quota_blocs,
         signalements, quota_signalements))

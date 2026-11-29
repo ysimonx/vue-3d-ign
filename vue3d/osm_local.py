@@ -1,7 +1,7 @@
 """OpenStreetMap sans Overpass : une base locale des seuls objets que le service lit.
 
-Les monuments, les éoliennes, les limites de vitesse et la signalisation lisent
-OpenStreetMap.
+Les monuments, leurs modèles 3D, les éoliennes, les limites de vitesse et la
+signalisation lisent OpenStreetMap.
 À Overpass public, c'était la source la plus lente du service et la seule qui
 l'ait figé (vue3d/monuments.py) : 40 s en médiane et 250 s au neuvième décile sur
 douze jours de lectures, 17 échecs le 4 novembre 2026. Saturée, son instance
@@ -9,9 +9,9 @@ principale répond elle-même que l'accès public vise les outils conduits par u
 humain, et qu'un usage automatisé doit avoir sa propre instance.
 
 **Pourquoi une base et pas une instance.** Le service ne pose à Overpass que
-quatre questions, toujours sur un rectangle : les parties de bâtiments, les
-éoliennes, les voies qui portent une limite, les stops, cédez-le-passage et feux
-avec les voies qui les portent. Une instance complète saurait répondre à toutes les autres, pour
+cinq questions, toujours sur un rectangle : les parties de bâtiments, les
+éléments qui portent un modèle 3D (`3dmr`), les éoliennes, les voies qui portent
+une limite, les stops, cédez-le-passage et feux avec les voies qui les portent. Une instance complète saurait répondre à toutes les autres, pour
 des dizaines de gigaoctets et un service de plus à faire tourner.
 
 **Comment elle est servie.** Comme le registre des panneaux (vue3d/panneaux.py) :
@@ -22,7 +22,9 @@ eoliennes.py, vitesses.py et signalisation.py, qui ne voient pas la différence.
 
 **Une base d'avant les éoliennes** (novembre 2026) reste au format 1 et sert
 le reste : la table manque, et les éoliennes se lisent à Overpass jusqu'à la
-base suivante (`BaseOsm.a_les_eoliennes`). Sans `VUE3D_OSM`, rien
+base suivante (`BaseOsm.a_les_eoliennes`). Une base d'avant les modèles 3D
+(`BaseOsm.a_les_modeles`) n'en montre aucun jusqu'à la suivante : les demander à
+Overpass à chaque visite remettrait la prod à sa merci. Sans `VUE3D_OSM`, rien
 n'est lu, et le service interroge Overpass comme avant.
 
 **Ce que la base change.** Ses données ont la date de l'extrait, et ne suivent
@@ -40,6 +42,8 @@ import struct
 
 from shapely.geometry import box
 
+from .modeles3d import ordre as ordre_modeles
+from .modeles3d import touche_element
 from .monuments import touche
 
 journal = logging.getLogger(__name__)
@@ -50,7 +54,10 @@ journal = logging.getLogger(__name__)
 OSM_VERSION = 1
 # Les tables de la base, une par question posée à Overpass, plus les voies des
 # panneaux : une limite sans panneau n'a pas à porter ses nœuds.
-COUCHES = ("monuments", "voies", "signaux", "porteuses", "eoliennes")
+COUCHES = ("monuments", "voies", "signaux", "porteuses", "eoliennes", "modeles")
+# Les couches qu'un extrait peut ne pas avoir sans être faux : les modèles 3D
+# (`3dmr`) ne sont que 7 en France.
+COUCHES_FACULTATIVES = ("modeles",)
 # Ce que les lecteurs regardent, seul gardé : voies_du_bloc, signaux_du_bloc.
 # Les parties gardent tous leurs tags, hauteurs et formes de toit.
 CLES_VOIES = ("maxspeed", "maxspeed:forward", "maxspeed:backward")
@@ -170,7 +177,7 @@ class OsmMalConfigure(RuntimeError):
 
 
 class BaseOsm:
-    """Les quatre questions du service, sur un rectangle (west, south, east,
+    """Les questions du service, sur un rectangle (west, south, east,
     north) : mêmes réponses qu'Overpass, mêmes éléments dans le même ordre."""
 
     def __init__(self, chemin):
@@ -181,6 +188,7 @@ class BaseOsm:
         finally:
             base.close()
         self.a_les_eoliennes = "eoliennes" in tables
+        self.a_les_modeles = "modeles" in tables
 
     def _elements(self, couche, west, south, east, north):
         # Une connexion par lecture, comme les panneaux : les lectures partent
@@ -212,6 +220,13 @@ class BaseOsm:
                     if e["type"] == "way" else e
                     for e in self._elements("eoliennes", west, south, east, north)]
         return {"elements": sorted(trouvees, key=lambda e: (e["type"] != "node", e["id"]))}
+
+    def modeles(self, west, south, east, north):
+        """Les éléments qui portent `3dmr`, comme `modeles3d.requete` : les
+        nœuds, puis les chemins, puis les relations, par identifiant."""
+        rectangle = box(west, south, east, north)
+        return {"elements": sorted((e for e in self._elements("modeles", west, south, east, north)
+                                    if touche_element(e, rectangle)), key=ordre_modeles)}
 
     def voies(self, west, south, east, north):
         """Les voies qui portent une limite, comme `vitesses._requete_bloc`."""
@@ -257,4 +272,6 @@ def lecteur(chemin=None):
     lue = BaseOsm(chemin)
     if not lue.a_les_eoliennes:
         journal.warning("OpenStreetMap : base d'avant les éoliennes, lues à Overpass ; %s", commande)
+    if not lue.a_les_modeles:
+        journal.warning("OpenStreetMap : base d'avant les modèles 3D, aucun n'est montré ; %s", commande)
     return lue

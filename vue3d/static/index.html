@@ -83,7 +83,7 @@
                 <button class="toggle on" id="t-roof">Toits en pente</button>
                 <button class="toggle on" id="t-mesure" title="Pans mesurés au LiDAR là où le toit résumé s'en écarte de plus de 0,7 m">Toits mesurés</button>
                 <button class="toggle" id="t-roofer" hidden title="Les bâtiments reconstruits par roofer (3DBAG) à partir du nuage LiDAR HD, à la place de ceux de la vue">Toits roofer</button>
-                <button class="toggle on" id="t-monuments" hidden title="Parties de bâtiments modélisées dans OpenStreetMap (building:part)">Monuments OSM</button>
+                <button class="toggle on" id="t-monuments" hidden title="Parties de bâtiments modélisées dans OpenStreetMap (building:part), et modèles 3D de 3dmr.eu (tag 3dmr)">Monuments OSM</button>
                 <button class="toggle" id="t-orbit">Orbite</button>
                 <button class="toggle on" id="t-fond">Photo aérienne</button>
                 <button class="toggle" id="t-plan">Plan IGN</button>
@@ -249,6 +249,7 @@
             <div id="hud-drone" class="etat-couche" role="status" hidden></div>
             <div id="etat-monuments" class="etat-couche" role="status" hidden><i class="roue"></i><span></span></div>
             <div id="etat-eoliennes" class="etat-couche" role="status" hidden><i class="roue"></i><span></span></div>
+            <div id="etat-modeles" class="etat-couche" role="status" hidden><i class="roue"></i><span></span></div>
             <div id="etat-ouvrages" class="etat-couche" role="status" hidden><i class="roue"></i><span></span></div>
             <div id="etat-nuage" class="etat-couche" role="status" hidden><i class="roue"></i><span></span></div>
             <div id="etat-vehicules" class="etat-couche" role="status" hidden><i class="roue"></i><span></span></div>

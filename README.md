@@ -567,6 +567,14 @@ Chaque premier chargement construit la scène, en quelques secondes.
   des parties. Elles arrivent après la scène : OpenStreetMap répond de 0,6 s à
   plus de 100 s, la vue ne l'attend pas et réessaie s'il ne répond pas ; une
   roue tourne en haut de la vue tant que la couche est attendue.
+- **Les modèles 3D du [3D Model Repository](https://3dmr.eu)**, là où un objet
+  OpenStreetMap porte le tag `3dmr=<id>` : la tour Eiffel devient un vrai
+  modèle de 300 m, à la place de ses blocs et de ses points LiDAR. Le modèle
+  se pose au centre de l'emprise OSM, sur le relief ; il cache ce qu'il
+  recouvre, et le bouton **Monuments OSM** le retire avec les parties. S'il ne
+  vient pas, les blocs restent. Le tag est rare (7 objets en France en
+  novembre 2026) : modéliser un monument et le publier sur 3dmr.eu l'ajoute à
+  la vue de tous.
 - **Les réservoirs et les constructions élevées** de la BD TOPO : citernes et
   châteaux d'eau montés à leur hauteur, torchères, cheminées, antennes et mâts
   d'éclairage. La hauteur est celle de la BD TOPO, à défaut celle que le LiDAR
@@ -726,6 +734,7 @@ Toutes servies sans clé par la Géoplateforme de l'IGN, sous
 | Itinéraire | `navigation/itineraire` (`bdtopo-osrm`, voiture, le plus rapide) | L'itinéraire de la vue en voiture vers sa destination, calculé sur la BD TOPO, et le temps du trajet ; appelé par le navigateur |
 | BD TOPO, hydrographie | WFS `surface_hydrographique`, `troncon_hydrographique` | Étendues et cours d'eau |
 | OpenStreetMap, `building:part` | Base locale tirée de l'extrait France de Geofabrik, sinon API Overpass, © contributeurs OSM, [ODbL](https://www.openstreetmap.org/copyright) | Les monuments en vraie 3D, là où le LiDAR manque |
+| OpenStreetMap, `3dmr`, et [3D Model Repository](https://3dmr.eu) | Base locale tirée de l'extrait France de Geofabrik, sinon API Overpass ; les `.glb` lus par le navigateur à 3dmr.eu, licence de chaque modèle (CC0 ou CC BY 4.0) | Les monuments modélisés en 3D, à la place de leurs blocs |
 | OpenStreetMap, `power=generator`, `generator:source=wind` | Base locale tirée de l'extrait France de Geofabrik, sinon API Overpass, par bloc de 0,05°, © contributeurs OSM, [ODbL](https://www.openstreetmap.org/copyright) | Les éoliennes : hauteur du moyeu, diamètre du rotor, modèle, puissance, exploitant |
 | OpenStreetMap, `maxspeed` | Base locale tirée de l'extrait France de Geofabrik, sinon API Overpass, par bloc de 2 km, © contributeurs OSM, [ODbL](https://www.openstreetmap.org/copyright) | Les limitations de vitesse de la vue en voiture, rapprochées des tronçons BD TOPO |
 | OpenStreetMap, `highway=stop`, `give_way`, `traffic_signals` | Base locale tirée de l'extrait France de Geofabrik, sinon API Overpass, par bloc de 2 km, © contributeurs OSM, [ODbL](https://www.openstreetmap.org/copyright) | Les stops, cédez-le-passage et feux de la vue en voiture, rattachés aux tronçons BD TOPO |
@@ -973,6 +982,7 @@ principales :
 | `GET /api/scene?lat=…&lon=…` | La scène, en JSON gzippé |
 | `GET /api/ortho?lat=…&lon=…` | L'orthophoto de la scène, en JPEG |
 | `GET /api/monuments?lat=…&lon=…` | La couche des monuments OSM, en JSON gzippé (`null` sans partie), que la page demande une fois la scène affichée |
+| `GET /api/modeles?lat=…&lon=…` | Les objets OSM de l'emprise qui portent un modèle 3D (`3dmr`), en JSON : clé OSM, numéro du modèle, nom, ancre, emprises, `direction` ; lus à chaque demande, jamais gardés |
 | `GET /api/eoliennes?lat=…&lon=…` | Les éoliennes OSM de l'anneau, en JSON gzippé (`null` sans éolienne) : place, `h_moyeu`, `d_rotor`, `h_total`, nom, exploitant, modèle, `puissance_kw`, `estime` (les dimensions qui viennent d'un repli), `osm` (l'objet) ; lues avec la scène, demandées après elle |
 | `GET /api/ouvrages?lat=…&lon=…` | La couche des murs, ponts, voies ferrées et terrains de sport, en JSON gzippé (`null` sans ouvrage), demandée elle aussi après la scène |
 | `GET /api/nuage?lat=…&lon=…` | Le bâti du nuage de points LiDAR HD, en JSON gzippé (`null` hors couverture), demandé après la scène : 10 à 90 s à la première demande. Avec `&proche=1`, d'abord un carré de 400 m autour du point, que la page affiche avant la zone entière (en zone de 800 m et plus) ; au-delà de 1 000 m, le kilomètre central seulement |
@@ -1105,7 +1115,9 @@ en tire son favicon et son icône d'écran d'accueil (`vue3d/static/`).
 Code sous licence [MIT](LICENSE). Les données affichées appartiennent à l'IGN et
 sont diffusées sous Licence Ouverte Etalab 2.0 ; les parties de monuments, les
 éoliennes, les limitations de vitesse et la signalisation de la voiture viennent
-d'OpenStreetMap (© contributeurs OSM, ODbL). Le dépôt embarque un
+d'OpenStreetMap (© contributeurs OSM, ODbL). Les modèles 3D sont ceux du 3D
+Model Repository, chacun sous sa licence (CC0 ou CC BY 4.0), lus par le
+navigateur sans passer par le service. Le dépôt embarque un
 extrait OpenStreetMap pour les lieux d'exemple ci-dessus, sous ODbL et non sous
 MIT : voir [vue3d/donnees/LICENCE.md](vue3d/donnees/LICENCE.md).
 

@@ -25,7 +25,7 @@ import osmium.filter
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from vue3d.osm_local import (CLES_EOLIENNES, CLES_PORTEUSES, CLES_SIGNAUX, CLES_VOIES, COUCHES,
-                             TYPES_SIGNAUX, Ecrivain)
+                             COUCHES_FACULTATIVES, TYPES_SIGNAUX, Ecrivain)
 
 journal = logging.getLogger("preparer_osm")
 
@@ -43,12 +43,15 @@ def _geometrie(way):
 
 
 def relations(pbf):
-    """{relation : (tags, [(rôle, way)])} des parties de bâtiments."""
+    """{relation : (tags, [(rôle, way)], couches)} des parties de bâtiments
+    (« monuments ») et des relations qui portent un modèle 3D (« modeles »)."""
     trouvees = {}
     for r in osmium.FileProcessor(pbf, osmium.osm.RELATION).with_filter(
-            osmium.filter.KeyFilter("building:part")):
-        if r.tags["building:part"] != "no":
-            trouvees[r.id] = (_tags(r), [(m.role, m.ref) for m in r.members if m.type == "w"])
+            osmium.filter.KeyFilter("building:part", "3dmr")):
+        couches = [c for c, oui in (("monuments", r.tags.get("building:part", "no") != "no"),
+                                    ("modeles", "3dmr" in r.tags)) if oui]
+        if couches:
+            trouvees[r.id] = (_tags(r), [(m.role, m.ref) for m in r.members if m.type == "w"], couches)
     return trouvees
 
 
@@ -57,11 +60,11 @@ def _eolienne(objet):
 
 
 def noeuds_et_voies(pbf, ecrivain):
-    """Les panneaux, les éoliennes, les parties en ways, les voies à limite, les
-    voies à panneau."""
+    """Les panneaux, les éoliennes, les modèles 3D, les parties en ways, les voies
+    à limite, les voies à panneau."""
     panneaux = set()
     for o in osmium.FileProcessor(pbf, osmium.osm.NODE | osmium.osm.WAY).with_locations().with_filter(
-            osmium.filter.KeyFilter("highway", "building:part", "generator:source")):
+            osmium.filter.KeyFilter("highway", "building:part", "generator:source", "3dmr")):
         if o.is_node():
             if o.tags.get("highway") in TYPES_SIGNAUX and o.location.valid():
                 panneaux.add(o.id)
@@ -70,6 +73,9 @@ def noeuds_et_voies(pbf, ecrivain):
             if _eolienne(o) and o.location.valid():
                 ecrivain.ajouter("eoliennes", {"type": "node", "id": o.id, "lon": o.location.lon,
                                                "lat": o.location.lat, "tags": _tags(o, CLES_EOLIENNES)})
+            if "3dmr" in o.tags and o.location.valid():
+                ecrivain.ajouter("modeles", {"type": "node", "id": o.id, "lon": o.location.lon,
+                                             "lat": o.location.lat, "tags": _tags(o)})
             continue
         if _eolienne(o):
             # Le pied dessiné en contour : son centre, celui de sa boîte comme
@@ -84,7 +90,8 @@ def noeuds_et_voies(pbf, ecrivain):
         route = "highway" in o.tags
         limite = route and any(k in o.tags for k in CLES_VOIES)
         porteuse = route and not panneaux.isdisjoint(n.ref for n in o.nodes)
-        if not (partie or limite or porteuse):
+        modele = "3dmr" in o.tags
+        if not (partie or limite or porteuse or modele):
             continue
         situes = _geometrie(o)
         if len(situes) < 2:
@@ -93,6 +100,8 @@ def noeuds_et_voies(pbf, ecrivain):
         base = {"type": "way", "id": o.id, "geometry": geometrie}
         if partie:
             ecrivain.ajouter("monuments", {**base, "tags": _tags(o)})
+        if modele:
+            ecrivain.ajouter("modeles", {**base, "tags": _tags(o)})
         if limite:
             ecrivain.ajouter("voies", {**base, "tags": _tags(o, CLES_VOIES)})
         if porteuse:
@@ -123,16 +132,17 @@ def main():
     date = osmium.io.Reader(pbf, osmium.osm.NOTHING).header().get("osmosis_replication_timestamp", "")[:10]
     etape("Extrait du %s", date or "?")
     rel = relations(pbf)
-    etape("%d relations de parties", len(rel))
+    etape("%d relations de parties ou de modèles 3D", len(rel))
     ecrivain = Ecrivain(sortie)
     noeuds_et_voies(pbf, ecrivain)
     etape("Nœuds et ways : %s", ecrivain.comptes)
-    geometries = membres(pbf, {w for _, ms in rel.values() for _, w in ms})
-    for r, (tags, ms) in rel.items():
+    geometries = membres(pbf, {w for _, ms, _ in rel.values() for _, w in ms})
+    for r, (tags, ms, couches) in rel.items():
         lignes = [{"role": role, "geometry": geometries[w]} for role, w in ms if geometries.get(w)]
         if lignes:
-            ecrivain.ajouter("monuments", {"type": "relation", "id": r, "tags": tags, "members": lignes})
-    vides = [c for c in COUCHES if not ecrivain.comptes[c]]
+            for couche in couches:
+                ecrivain.ajouter(couche, {"type": "relation", "id": r, "tags": tags, "members": lignes})
+    vides = [c for c in COUCHES if not ecrivain.comptes[c] and c not in COUCHES_FACULTATIVES]
     if vides:
         sys.exit(f"Couches vides : {vides}, base non écrite")
     ecrivain.fermer(date)

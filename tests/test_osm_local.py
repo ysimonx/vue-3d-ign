@@ -9,6 +9,7 @@ import pytest
 
 from vue3d import app as module_app
 from vue3d import monuments
+from vue3d.modeles3d import modeles_pour_emprise
 from vue3d.monuments import monuments_pour_emprise
 from vue3d.osm_local import BaseOsm, Ecrivain, OsmMalConfigure, lecteur
 from vue3d.signalisation import signaux_du_bloc
@@ -71,6 +72,39 @@ def test_la_couche_des_monuments_est_celle_d_overpass(tmp_path):
     emprise = (2.001, 47.002, 2.004, 47.004)
     assert monuments_pour_emprise(*emprise, base.monuments(*emprise), {"features": []}) \
         == monuments_pour_emprise(*emprise, direct, {"features": []})
+
+
+def test_les_modeles_3d_sont_ceux_d_overpass(tmp_path):
+    """Nœuds, chemins puis relations, par identifiant ; ce qui ne touche pas le
+    rectangle n'y est pas."""
+    noeud = {"type": "node", "id": 12, "lat": 47.0005, "lon": 2.0005, "tags": {"3dmr": "1", "amenity": "bench"}}
+    tour = _way(5013364, _carre(2.0005, 47.0005), {"3dmr": "4", "name": "Tour", "building": "tower"})
+    relation = {**_relation(3, 2.0006, 47.0006), "tags": {"3dmr": "9", "type": "multipolygon"}}
+    ailleurs = _way(1, _carre(3.0, 48.0), {"3dmr": "16"})
+    dehors = {"type": "node", "id": 2, "lat": 47.01, "lon": 2.01, "tags": {"3dmr": "2"}}
+    base = _base(tmp_path, modeles=[relation, tour, ailleurs, dehors, noeud])
+    assert base.a_les_modeles
+    lus = base.modeles(2.0, 47.0, 2.001, 47.001)
+    assert lus["elements"] == [noeud, tour, relation]
+    assert [m["cle"] for m in modeles_pour_emprise(lus)] == ["node/12", "way/5013364", "relation/3"]
+
+
+def test_une_base_d_avant_les_modeles_n_en_montre_aucun_sans_overpass(tmp_path, monkeypatch):
+    def interdit(*a, **k):
+        raise AssertionError("Overpass interrogé malgré la base locale")
+
+    monkeypatch.setattr(monuments.requests, "post", interdit)
+    sortie = str(tmp_path / "osm.sqlite")
+    ecrivain = Ecrivain(sortie)
+    ecrivain.ajouter("modeles", _way(5013364, _carre(2.005, 47.0035), {"3dmr": "4"}))
+    ecrivain.fermer("2026-11-04")
+    with sqlite3.connect(sortie) as b:
+        b.executescript("DROP TABLE modeles; DROP TABLE modeles_emprises;")
+    base = BaseOsm(sortie)
+    assert not base.a_les_modeles
+    client = module_app.creer_app(str(tmp_path / "cache"), construire=_scene, osm=base).test_client()
+    r = client.get("/api/modeles?lat=47.0035&lon=2.005")
+    assert r.status_code == 200 and r.get_json() == {"modeles": []}
 
 
 def test_les_voies_rendent_les_limites_d_overpass(tmp_path):
@@ -199,10 +233,10 @@ def test_la_comparaison_voit_un_ordre_different():
 
 def test_le_verdict_ne_remplace_une_base_que_si_overpass_l_a_controlee():
     v = _verifier()
-    bonnes = [(3, 773)] + [(0, 500)] * 11
+    bonnes = [(3, 773)] + [(0, 500)] * 14
     assert v.verdict(bonnes) == 0
-    assert v.verdict(bonnes[:5]) == 2                   # Overpass trop peu présent
-    assert v.verdict([(30, 773)] + [(0, 500)] * 11) == 1
+    assert v.verdict(bonnes[:14]) == 2                  # Overpass trop peu présent
+    assert v.verdict([(30, 773)] + [(0, 500)] * 14) == 1
     assert v.verdict([(30, 773)]) == 1                  # une preuve suffit à refuser
 
 
