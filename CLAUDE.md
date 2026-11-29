@@ -30,6 +30,8 @@ python outils/valider_ifc.py essai.ifc           # validation par ifcopenshell (
 python outils/valider_citygml.py essai.gml       # géométrie du CityGML ; son schéma : citygml-tools validate essai.gml
 python outils/preparer_osm.py donnees/france-latest.osm.pbf donnees/osm.sqlite   # base OSM locale, depuis l'extrait Geofabrik (pip install osmium, hors requirements) ; VUE3D_OSM=donnees/osm.sqlite la branche
 python outils/verifier_osm.py donnees/osm.sqlite [base en service]   # cette base contre le vrai Overpass (réseau) : sort avec 0 bonne, 1 mauvaise, 2 Overpass trop absent pour le dire
+python outils/kit_monument.py preparer way/226413508 /Volumes/backup4to/vue3d-modeles/kits/arc   # kit pour modéliser un monument dans SolidCraft (repère X est, Y nord, Z haut, mm, origine à l'ancre de la vue) : surface LiDAR, coupes, points, photos Panoramax, fiche
+python outils/kit_monument.py comparer /Volumes/backup4to/vue3d-modeles/kits/arc arc.glb   # un export glb contre le LiDAR du kit (sans Draco)
 python outils/reparer_anneaux.py cache --essai   # anneau des scènes en cache relu au WMTS natif ; sans --essai, réécrit
 python3 -m http.server -d outils 8000            # visionneuse-ifc.html : un IFC exporté, relu par web-ifc, propriétés au clic
 npm install puppeteer-core && node outils/essai-navigateur.mjs "http://localhost:8080/?lat=43.9116&lon=5.2003"

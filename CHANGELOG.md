@@ -37,6 +37,19 @@ messages de commit et dans les commentaires des modules.
   maillages), portent et reçoivent les ombres, et entrent dans les exports
   IFC et CityGML. Les crédits citent chaque modèle, sa licence (CC0 ou CC BY
   4.0) et son auteur.
+- **Un kit pour modéliser un monument dans SolidCraft** (30 novembre),
+  `outils/kit_monument.py`. Dans le repère de SolidCraft (X à l'est, Y au vrai
+  nord, Z en haut, en millimètres), l'origine à l'ancre que la vue donnera au
+  modèle, au sol du RGE ALTI : la surface du LiDAR HD maillée à 0,5 m, à
+  insérer (`file.insert_mesh` la relit à 2 µm près de ce qui est écrit), les
+  contours du bâti par tranche de 2 m, tous les points en couleur de classe,
+  les photos Panoramax des alentours sous leur licence, et une fiche : cotes
+  d'OSM, de Wikidata et du LiDAR (Arc de Triomphe : 49,54 m pour Wikidata,
+  49,53 m au LiDAR), Mérimée, Commons, recherche Google pour référence
+  seulement, champs à remplir sur 3dmr.eu. `comparer` met un export glb et le
+  LiDAR sur la même grille : écart du dessus, ce qui manque au modèle, ce
+  qu'il a en trop, et une carte. La surface du kit comparée à son propre
+  LiDAR rend un écart nul (8·10⁻¹⁰ m), transformations des nœuds comprises.
 - **Un modèle 3D se prévisualise avant sa publication** (29 novembre).
   `VUE3D_MODELES` désigne un dossier (le disque externe) qui porte
   `3dmr-overrides.json` et des `.glb` : chaque entrée, par clé OSM

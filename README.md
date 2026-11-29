@@ -1074,6 +1074,19 @@ tel qu'un autre logiciel le relit : web-ifc (That Open Company, MPL-2.0) en
 tire chaque volume, et le clic sur un objet donne sa classe et ses
 propriétés.
 
+Pour modéliser un monument que la vue rend mal, `outils/kit_monument.py`
+prépare un kit dans le repère de SolidCraft (X à l'est, Y au nord, Z en haut,
+en millimètres, l'origine à l'ancre que la vue donnera au modèle) : la surface
+du LiDAR HD à insérer, les contours du bâti par tranche de 2 m, les points, les
+photos Panoramax des alentours, et une fiche (cotes OSM, Wikidata et LiDAR,
+Mérimée, Commons, champs de 3dmr.eu). Le modèle exporté se compare ensuite au
+même LiDAR, puis se prévisualise par `VUE3D_MODELES` avant d'être publié :
+
+```bash
+python outils/kit_monument.py preparer way/226413508 /Volumes/backup4to/vue3d-modeles/kits/arc
+python outils/kit_monument.py comparer /Volumes/backup4to/vue3d-modeles/kits/arc arc.glb
+```
+
 La démo filmée se tourne de la même façon, dans un Chrome sans écran, sur un
 serveur qui tourne avec la couche des véhicules : la caméra suit un scénario
 (la tour Eiffel en points LiDAR, puis orbite, toits, végétation, course du
