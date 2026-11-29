@@ -186,11 +186,6 @@ def modeles_pour_emprise(brut):
     return modeles
 
 
-def aucun_modele(west, south, east, north):
-    """La lecture d'une base OSM d'avant les modèles : aucun, sans Overpass."""
-    return {"elements": []}
-
-
 class LecteurOverpass:
     """Les éléments `3dmr` d'une emprise, lus à Overpass, à la place de la base
     locale ; chaque réponse est gardée MODELES_DUREE_S en mémoire. `lire` :

@@ -23,9 +23,11 @@ eoliennes.py, vitesses.py et signalisation.py, qui ne voient pas la différence.
 **Une base d'avant les éoliennes** (novembre 2026) reste au format 1 et sert
 le reste : la table manque, et les éoliennes se lisent à Overpass jusqu'à la
 base suivante (`BaseOsm.a_les_eoliennes`). Une base d'avant les modèles 3D
-(`BaseOsm.a_les_modeles`) n'en montre aucun jusqu'à la suivante : les demander à
-Overpass à chaque visite remettrait la prod à sa merci. Sans `VUE3D_OSM`, rien
-n'est lu, et le service interroge Overpass comme avant.
+n'en montre aucun jusqu'à la suivante, qui les montre dès qu'elle est posée,
+sans redémarrage (`BaseOsm.modeles` regarde la table à chaque lecture : la
+mise à jour mensuelle remplace la base sans relancer le service) ; les
+demander à Overpass à chaque visite remettrait la prod à sa merci. Sans
+`VUE3D_OSM`, rien n'est lu, et le service interroge Overpass comme avant.
 
 **Ce que la base change.** Ses données ont la date de l'extrait, et ne suivent
 OpenStreetMap que quand on la reconstruit. Elle s'arrête au contour de l'extrait,
@@ -223,10 +225,17 @@ class BaseOsm:
 
     def modeles(self, west, south, east, north):
         """Les éléments qui portent `3dmr`, comme `modeles3d.requete` : les
-        nœuds, puis les chemins, puis les relations, par identifiant."""
+        nœuds, puis les chemins, puis les relations, par identifiant. Aucun
+        dans une base d'avant leur table : celle qui la porte, posée à sa place
+        par la mise à jour mensuelle, est lue à la demande suivante."""
         rectangle = box(west, south, east, north)
-        return {"elements": sorted((e for e in self._elements("modeles", west, south, east, north)
-                                    if touche_element(e, rectangle)), key=ordre_modeles)}
+        try:
+            trouves = self._elements("modeles", west, south, east, north)
+        except sqlite3.OperationalError as exc:
+            if "no such table" not in str(exc):
+                raise
+            return {"elements": []}
+        return {"elements": sorted((e for e in trouves if touche_element(e, rectangle)), key=ordre_modeles)}
 
     def voies(self, west, south, east, north):
         """Les voies qui portent une limite, comme `vitesses._requete_bloc`."""

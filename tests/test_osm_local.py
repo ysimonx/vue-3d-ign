@@ -3,6 +3,7 @@ ses réponses doivent être celles d'Overpass, pour des lecteurs qui ne savent p
 d'où elles viennent."""
 import gzip
 import json
+import os
 import sqlite3
 
 import pytest
@@ -105,6 +106,15 @@ def test_une_base_d_avant_les_modeles_n_en_montre_aucun_sans_overpass(tmp_path, 
     client = module_app.creer_app(str(tmp_path / "cache"), construire=_scene, osm=base).test_client()
     r = client.get("/api/modeles?lat=47.0035&lon=2.005")
     assert r.status_code == 200 and r.get_json() == {"modeles": []}
+    # La base suivante, posée à sa place comme le fait la mise à jour
+    # mensuelle, montre ses modèles sans redémarrage.
+    suivante = str(tmp_path / "suivante.sqlite")
+    ecrivain = Ecrivain(suivante)
+    ecrivain.ajouter("modeles", _way(5013364, _carre(2.005, 47.0035), {"3dmr": "4"}))
+    ecrivain.fermer("2026-12-02")
+    os.replace(suivante, sortie)
+    r = client.get("/api/modeles?lat=47.0035&lon=2.005")
+    assert [m["cle"] for m in r.get_json()["modeles"]] == ["way/5013364"]
 
 
 def test_les_voies_rendent_les_limites_d_overpass(tmp_path):

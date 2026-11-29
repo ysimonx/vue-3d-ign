@@ -25,7 +25,8 @@ messages de commit et dans les commentaires des modules.
   jamais gardés : le cache des scènes ne périme pas, et un modèle publié
   après la première visite d'un lieu n'y serait jamais apparu. La base OSM
   locale gagne une table `modeles`, refaite avec elle ; une base d'avant n'en
-  montre aucun, sans interroger Overpass. La page lit le `.glb` à 3dmr.eu
+  montre aucun, sans interroger Overpass, et la suivante les montre dès que la
+  mise à jour mensuelle la pose, sans redémarrage. La page lit le `.glb` à 3dmr.eu
   (CORS ouvert), gardé par le navigateur à sa révision (10,7 Mo pour la tour
   Eiffel), le pose à sa taille, son origine au centre de l'emprise OSM sur le
   RGE ALTI — le point que 3dmr.eu donne à la tour est à 24 m du sien —, et

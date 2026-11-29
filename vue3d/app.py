@@ -37,7 +37,7 @@ from .dpe import fetch_dpe
 from .dvf import fetch_dvf
 from .eoliennes import BlocsEoliennes
 from .modeles3d import LecteurOverpass as LecteurModeles
-from .modeles3d import Surcharges, aucun_modele
+from .modeles3d import Surcharges
 from .monuments import BlocsMonuments, attente_overpass
 from .nuage import fetch_nuage
 from .osm_local import lecteur as lecteur_osm
@@ -199,10 +199,10 @@ def creer_app(dossier_cache=None, construire=construire_scene, lire_monuments=No
         # lisent alors à Overpass, jusqu'à la base suivante.
         lire_eoliennes = osm.eoliennes if osm and osm.a_les_eoliennes else BlocsEoliennes(dossier)
     if lire_modeles is None:
-        # Une base d'avant les modèles n'en montre aucun jusqu'à la suivante :
-        # les demander à Overpass à chaque visite referait de lui la source
-        # la plus lente de la prod (vue3d/osm_local.py).
-        lire_modeles = (osm.modeles if osm.a_les_modeles else aucun_modele) if osm else LecteurModeles()
+        # Une base d'avant les modèles n'en montre aucun jusqu'à la suivante,
+        # sans redémarrage (BaseOsm.modeles) : les demander à Overpass à chaque
+        # visite referait de lui la source la plus lente de la prod.
+        lire_modeles = osm.modeles if osm else LecteurModeles()
     cache = Cache(dossier, lire_monuments=lire_monuments, lire_eoliennes=lire_eoliennes,
                   lire_ouvrages=lire_ouvrages, lire_vehicules=lire_vehicules, lire_panneaux=lire_panneaux,
                   lire_nuage=lire_nuage, lire_dpe=lire_dpe, lire_dvf=lire_dvf,
