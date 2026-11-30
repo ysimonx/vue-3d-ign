@@ -30,6 +30,8 @@ python outils/valider_ifc.py essai.ifc           # validation par ifcopenshell (
 python outils/valider_citygml.py essai.gml       # géométrie du CityGML ; son schéma : citygml-tools validate essai.gml
 python outils/preparer_osm.py donnees/france-latest.osm.pbf donnees/osm.sqlite   # base OSM locale, depuis l'extrait Geofabrik (pip install osmium, hors requirements) ; VUE3D_OSM=donnees/osm.sqlite la branche
 python outils/verifier_osm.py donnees/osm.sqlite [base en service]   # cette base contre le vrai Overpass (réseau) : sort avec 0 bonne, 1 mauvaise, 2 Overpass trop absent pour le dire
+python outils/liste_merimee.py /Volumes/backup4to/vue3d-modeles/merimee --commune "Paris 8e Arrondissement"   # monuments historiques d'une commune (base Mérimée, Licence Ouverte), coordonnées sur l'édifice
+node outils/monuments_a_refaire.mjs http://localhost:8080 liste.csv resultats.csv   # les monuments que la vue rend mal, classés (rendu, toits contre le LiDAR, haut manquant, forme du type d'édifice) ; reprend où il s'est arrêté
 python outils/kit_monument.py preparer way/226413508 /Volumes/backup4to/vue3d-modeles/kits/arc   # kit pour modéliser un monument dans SolidCraft (repère X est, Y nord, Z haut, mm, origine à l'ancre de la vue) : surface LiDAR, coupes, points, photos Panoramax, fiche
 python outils/kit_monument.py comparer /Volumes/backup4to/vue3d-modeles/kits/arc arc.glb   # un export glb contre le LiDAR du kit (sans Draco)
 python outils/reparer_anneaux.py cache --essai   # anneau des scènes en cache relu au WMTS natif ; sans --essai, réécrit

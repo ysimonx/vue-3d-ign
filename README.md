@@ -1078,13 +1078,28 @@ Pour modéliser un monument que la vue rend mal, `outils/kit_monument.py`
 prépare un kit dans le repère de SolidCraft (X à l'est, Y au nord, Z en haut,
 en millimètres, l'origine à l'ancre que la vue donnera au modèle) : la surface
 du LiDAR HD à insérer, les contours du bâti par tranche de 2 m, les points, les
-photos Panoramax des alentours, et une fiche (cotes OSM, Wikidata et LiDAR,
+photos qui le montrent (Panoramax, quand elles le visent depuis la rue ;
+élévations et vues par côté de Commons), et une fiche (cotes OSM, Wikidata et LiDAR,
 Mérimée, Commons, champs de 3dmr.eu). Le modèle exporté se compare ensuite au
 même LiDAR, puis se prévisualise par `VUE3D_APERCUS` avant d'être publié :
 
 ```bash
 python outils/kit_monument.py preparer way/226413508 /Volumes/backup4to/vue3d-modeles/kits/arc
 python outils/kit_monument.py comparer /Volumes/backup4to/vue3d-modeles/kits/arc arc.glb
+```
+
+Par quoi commencer : `outils/liste_merimee.py` tire de la base Mérimée du
+ministère de la Culture (Licence Ouverte) les monuments historiques d'une
+commune, et `outils/monuments_a_refaire.mjs` ouvre la vue sur chacun pour les
+classer : comment son bâtiment est dessiné (toits mesurés au LiDAR, toit
+résumé, blocs OSM, BD TOPO seule, sous les arbres, points), la part des points
+LiDAR hors de ses toits, l'écart entre le haut du LiDAR et celui du volume
+dessiné, et un bonus pour les formes qu'une extrusion vue du ciel ne sait pas
+rendre (arches, colonnes, flèches).
+
+```bash
+python outils/liste_merimee.py /Volumes/backup4to/vue3d-modeles/merimee --commune "Paris 8e Arrondissement"
+node outils/monuments_a_refaire.mjs http://localhost:8080 paris-8e-arrondissement.csv paris-8e-resultats.csv
 ```
 
 La démo filmée se tourne de la même façon, dans un Chrome sans écran, sur un

@@ -38,19 +38,37 @@ messages de commit et dans les commentaires des modules.
   maillages), portent et reçoivent les ombres, et entrent dans les exports
   IFC et CityGML. Les crédits citent chaque modèle, sa licence (CC0 ou CC BY
   4.0) et son auteur.
+- **Les monuments que la vue rend mal, classés** (30 novembre).
+  `outils/liste_merimee.py` tire de la base Mérimée (Licence Ouverte, 46 785
+  notices) les monuments historiques d'une commune ou d'un département ; ses
+  coordonnées tombent sur l'édifice (0,5 m de l'Arc de Triomphe, 0,6 m de la
+  tour Eiffel). `outils/monuments_a_refaire.mjs` ouvre la vue sur chacun et
+  relève comment son bâtiment est dessiné, la part des points LiDAR hors de
+  ses toits et l'écart entre le haut du LiDAR et celui du volume dessiné ; la
+  dénomination ajoute un bonus aux formes qu'une extrusion vue du ciel ne
+  rend pas (l'Arc est un bloc plein à 0,2 m de sa hauteur, puis des points
+  quand le nuage arrive : jamais d'arche).
+  Il attend la réponse de chaque couche plutôt que son indicateur : avant sa
+  demande, un nuage pas encore lu ressemblait à un lieu sans LiDAR.
 - **Un kit pour modéliser un monument dans SolidCraft** (30 novembre),
   `outils/kit_monument.py`. Dans le repère de SolidCraft (X à l'est, Y au vrai
   nord, Z en haut, en millimètres), l'origine à l'ancre que la vue donnera au
   modèle, au sol du RGE ALTI : la surface du LiDAR HD maillée à 0,5 m, à
   insérer (`file.insert_mesh` la relit à 2 µm près de ce qui est écrit), les
   contours du bâti par tranche de 2 m, tous les points en couleur de classe,
-  les photos Panoramax des alentours sous leur licence, et une fiche : cotes
+  les photos qui le montrent, sous leur licence, et une fiche : cotes
   d'OSM, de Wikidata et du LiDAR (Arc de Triomphe : 49,54 m pour Wikidata,
   49,53 m au LiDAR), Mérimée, Commons, recherche Google pour référence
   seulement, champs à remplir sur 3dmr.eu. `comparer` met un export glb et le
   LiDAR sur la même grille : écart du dessus, ce qui manque au modèle, ce
   qu'il a en trop, et une carte. La surface du kit comparée à son propre
   LiDAR rend un écart nul (8·10⁻¹⁰ m), transformations des nœuds comprises.
+  Les photos : à moins de 40 m de l'Arc, Panoramax ne donnait presque que des
+  vues prises de lui ; le kit garde celles qui le visent (à 30° près, de 20 à
+  200 m : 18 sur 500), écarte par l'altitude GPS celles d'un tunnel ou de sa
+  terrasse (rue à 101-102 m, tunnel à 36,6 m), et prend dans Commons ses
+  élévations et ses vues par côté, une grande catégorie ne portant aucun
+  fichier elle-même.
 - **Un modèle 3D se prévisualise avant sa publication** (29 novembre).
   `VUE3D_APERCUS` désigne un dossier (le disque externe) qui porte
   `3dmr-overrides.json` et des `.glb` : chaque entrée, par clé OSM
