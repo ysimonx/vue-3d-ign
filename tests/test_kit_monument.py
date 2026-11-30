@@ -104,3 +104,22 @@ def test_l_azimut_du_grand_cote():
     rectangle = rotate(box(-11, -22.5, 11, 22.5), -25, origin=(0, 0))
     grand, petit, azimut = kit.rectangle_min(rectangle)
     assert grand == pytest.approx(45) and petit == pytest.approx(22) and azimut == pytest.approx(25)
+
+
+def test_les_photos_retenues_regardent_le_monument():
+    """Prises de sa terrasse et tournées vers l'avenue, elles ne le montrent pas."""
+    repere = kit.Repere(2.2950373, 48.8737774)
+
+    def photo(ident, est, nord, azimut=None, champ=95):
+        lon, lat = repere.degres(est, nord)
+        return {"id": ident, "geometry": {"coordinates": [float(lon), float(lat)]},
+                "properties": {"view:azimuth": azimut, "pers:interior_orientation": {"field_of_view": champ}}}
+
+    trouvees = [photo("vise", 0, 60, azimut=185), photo("tourne-le-dos", 0, 60, azimut=0),
+                photo("sur-la-terrasse", 3, 5, azimut=180), photo("trop-loin", 0, 400, azimut=180),
+                photo("de-l-est", 80, 0, azimut=265), photo("panorama", -70, -30, champ=360),
+                photo("panorama-loin", -150, 0, champ=360)]
+    retenues = {f["id"]: infos for f, infos in kit.choisir_photos(trouvees, repere)}
+    assert set(retenues) == {"vise", "de-l-est", "panorama"}
+    assert retenues["vise"]["visee"] == pytest.approx(180) and retenues["vise"]["ecart"] == pytest.approx(5)
+    assert retenues["panorama"]["panorama"] and not retenues["vise"]["panorama"]

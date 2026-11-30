@@ -21,7 +21,9 @@ repassés par leurs longitude et latitude.
   TRANCHE_M de hauteur, en millimètres, pour les esquisses — une arche s'y voit
   à ses piles, que la surface ne montre pas ;
 - `points-lidar.ply` : tous les points, classe en couleur, pour un visualiseur ;
-- `photos/` : les photos Panoramax autour du monument, sous leur licence ;
+- `photos/` : les photos qui montrent le monument, sous leur licence : celles de
+  Panoramax qui le visent depuis la rue (ni de lui, ni d'un tunnel), et celles
+  de ses sous-catégories Commons, élévations et vues par côté ;
 - `fiche.md` : cotes (OSM, Wikidata, LiDAR), sources des photos, champs à
   remplir sur 3dmr.eu ;
 - `kit.json`, `lidar.npz` : de quoi comparer ensuite sans rien relire.
@@ -40,6 +42,7 @@ import argparse
 import json
 import math
 import os
+import re
 import struct
 import sys
 import urllib.parse
@@ -74,9 +77,33 @@ CLASSES_BATI = (6, 17, 64, 67)
 COULEURS_CLASSES = {1: (160, 160, 160), 2: (150, 110, 70), 3: (120, 200, 90), 4: (70, 170, 60),
                     5: (30, 120, 40), 6: (230, 80, 60), 9: (60, 120, 220), 17: (200, 200, 60),
                     64: (240, 160, 40), 66: (255, 0, 255), 67: (240, 120, 160)}
-# Photos de Panoramax gardées, au plus, et leur distance au monument.
-PHOTOS_MAX = 30
-PHOTOS_MARGE_M = 40.0
+# Photos de Panoramax : celles qui regardent le monument, pas celles prises de
+# lui. Autour de l'Arc de Triomphe, à moins de 40 m, presque toutes étaient
+# prises sur sa terrasse ou sous ses voûtes, tournées vers l'avenue ; à ±170 m,
+# sur 500 photos, 18 photos plates le visent à 30° près, de 20 à 200 m, et 282
+# sont des panoramas à 360°, qui le montrent de partout.
+PHOTOS_RAYON_M = 200.0
+PHOTOS_DISTANCE_MIN_M = 20.0
+PHOTOS_VISEE_DEG = 30.0
+# Un panorama montre le monument s'il en est assez près pour qu'il remplisse
+# une part de l'image.
+PANORAMAS_DISTANCE_MAX_M = 120.0
+PHOTOS_MAX = 24
+PANORAMAS_MAX = 8
+PHOTOS_DEMANDEES = 1000
+# Une photo prise dans un tunnel, ou du haut du monument, vise juste et ne le
+# montre pas. L'altitude GPS les trahit : autour de l'Arc de Triomphe, les
+# photos de la rue sont à 101-102 m (hauteur sur l'ellipsoïde), celle du tunnel
+# de l'avenue à 36,6 m, la terrasse est 50 m plus haut. Écartées au-delà de cet
+# écart à la médiane des photos retenues.
+PHOTOS_ALTITUDE_ECART_M = 8.0
+# Les photos de la catégorie Commons du monument : choisies par des gens pour le
+# montrer, lui.
+COMMONS_MAX = 24
+COMMONS_PAR_VUE = 3
+COMMONS_LARGEUR = 1280
+COMMONS_VUES = re.compile(r"elevations|views of|quality images|exterior of|facade", re.I)
+COMMONS_HORS_VUES = re.compile(r"remote|night|interior|sunset|replica|video|historical", re.I)
 # Seuils de la comparaison : un écart de plus d'un mètre se voit à l'œil dans la
 # vue ; un volume de plus de 2 m de haut n'est plus un muret ni un trottoir.
 ECART_M = 1.0
@@ -350,23 +377,162 @@ def wikidata(qid):
             "largeur": valeur("P2049"), "longueur": valeur("P2043")}
 
 
-def photos_panoramax(west, south, east, north, dossier):
-    """Les photos Panoramax de l'emprise, téléchargées en taille moyenne avec ce
-    qu'il faut pour les citer ; [] si le service ne répond pas."""
+def altitude_gps(proprietes):
+    """L'altitude GPS d'une photo Panoramax (EXIF, « 10244/100 »), ou None."""
+    exif = proprietes.get("exif") or {}
+    texte = exif.get("Exif.GPSInfo.GPSAltitude")
     try:
-        r = requests.get("https://api.panoramax.xyz/api/search", headers=ENTETE, timeout=30,
-                         params={"bbox": f"{west},{south},{east},{north}", "limit": PHOTOS_MAX})
+        haut, bas = (float(v) for v in str(texte).split("/")) if "/" in str(texte) else (float(texte), 1.0)
+        valeur = haut / bas
+    except (TypeError, ValueError, ZeroDivisionError):
+        return None
+    return -valeur if str(exif.get("Exif.GPSInfo.GPSAltitudeRef")) == "1" else valeur
+
+
+def choisir_photos(trouvees, repere):
+    """Les photos qui montrent le monument, parmi celles de Panoramax : les
+    plates qui le visent (PHOTOS_VISEE_DEG), les panoramas assez près ; prises
+    tour à tour de chaque côté du monument (huitièmes de tour), les mieux
+    placées d'abord.
+
+    Returns:
+        [(photo, {distance, visee, ecart, panorama, cote})] dans l'ordre retenu.
+    """
+    candidates = {False: [], True: []}
+    for f in trouvees:
+        p = f.get("properties") or {}
+        lon, lat = f["geometry"]["coordinates"][:2]
+        est, nord = (float(v) for v in repere.local(lon, lat))
+        distance = math.hypot(est, nord)
+        # Le cap du monument vu de la photo, depuis le nord.
+        visee = math.degrees(math.atan2(-est, -nord)) % 360
+        panorama = (p.get("pers:interior_orientation") or {}).get("field_of_view", 0) >= 360
+        azimut = p.get("view:azimuth")
+        ecart = None if azimut is None else abs((azimut - visee + 180) % 360 - 180)
+        if distance < PHOTOS_DISTANCE_MIN_M:
+            continue
+        if panorama:
+            if distance > PANORAMAS_DISTANCE_MAX_M:
+                continue
+            note = distance / PANORAMAS_DISTANCE_MAX_M
+        else:
+            if distance > PHOTOS_RAYON_M or ecart is None or ecart > PHOTOS_VISEE_DEG:
+                continue
+            note = ecart / PHOTOS_VISEE_DEG + abs(distance - 60) / PHOTOS_RAYON_M
+        cote = int(((visee + 180) % 360) // 45)
+        candidates[panorama].append((note, f, {"distance": round(distance, 1), "visee": round(visee, 1),
+                                               "ecart": None if ecart is None else round(ecart, 1),
+                                               "panorama": panorama, "cote": cote,
+                                               "altitude_gps": altitude_gps(p)}))
+    altitudes = [c[2]["altitude_gps"] for liste in candidates.values() for c in liste
+                 if c[2]["altitude_gps"] is not None]
+    if altitudes:
+        mediane = float(np.median(altitudes))
+        for panorama in candidates:
+            candidates[panorama] = [c for c in candidates[panorama] if c[2]["altitude_gps"] is None
+                                    or abs(c[2]["altitude_gps"] - mediane) <= PHOTOS_ALTITUDE_ECART_M]
+    retenues = []
+    for panorama, plafond in ((False, PHOTOS_MAX), (True, PANORAMAS_MAX)):
+        par_cote = {}
+        for note, f, infos in sorted(candidates[panorama], key=lambda c: c[0]):
+            par_cote.setdefault(infos["cote"], []).append((f, infos))
+        tour = 0
+        while len([r for r in retenues if r[1]["panorama"] == panorama]) < plafond and any(
+                tour < len(liste) for liste in par_cote.values()):
+            for cote in sorted(par_cote):
+                if tour < len(par_cote[cote]) and len([r for r in retenues if r[1]["panorama"] == panorama]) < plafond:
+                    retenues.append(par_cote[cote][tour])
+            tour += 1
+    return retenues
+
+
+def _commons(parametres):
+    r = requests.get("https://commons.wikimedia.org/w/api.php", headers=ENTETE, timeout=60,
+                     params={"action": "query", "format": "json", **parametres})
+    r.raise_for_status()
+    return r.json().get("query") or {}
+
+
+def photos_commons(categorie, dossier):
+    """Les photos Commons du monument, en 1 280 pixels, avec leur licence et
+    leur auteur ; [] si Commons ne répond pas.
+
+    Une grande catégorie ne porte aucun fichier elle-même : tout est rangé dans
+    ses sous-catégories, dont celles qu'un modeleur cherche — élévations, vues
+    de face, de dos, de côté (Arc de Triomphe : neuf sous-catégories ainsi). La
+    recherche récursive (deepcat) y mêle les statues et les personnes gravées
+    sur l'arc : les sous-catégories sont lues une à une, élévations d'abord,
+    COMMONS_PAR_VUE fichiers chacune.
+    """
+    try:
+        sous = [m["title"].removeprefix("Category:") for m in _commons(
+            {"list": "categorymembers", "cmtitle": f"Category:{categorie}", "cmtype": "subcat",
+             "cmlimit": 200}).get("categorymembers", [])]
+    except (requests.RequestException, ValueError):
+        return []
+    vues = [s for s in sous if COMMONS_VUES.search(s) and not COMMONS_HORS_VUES.search(s)]
+    vues.sort(key=lambda s: (not re.search("elevation", s, re.I), s))
+    os.makedirs(dossier, exist_ok=True)
+    gardees = []
+    for source in vues or [categorie]:
+        try:
+            pages = _commons({"generator": "categorymembers", "gcmtitle": f"Category:{source}", "gcmtype": "file",
+                              "gcmlimit": 50, "prop": "imageinfo", "iiprop": "url|extmetadata|mime",
+                              "iiurlwidth": COMMONS_LARGEUR}).get("pages", {})
+        except (requests.RequestException, ValueError):
+            continue
+        prises = 0
+        for page in sorted(pages.values(), key=lambda p: p.get("title", "")):
+            info = (page.get("imageinfo") or [{}])[0]
+            if info.get("mime") != "image/jpeg" or not info.get("thumburl"):
+                continue
+            meta = info.get("extmetadata") or {}
+            valeur = lambda k: re.sub(r"<[^>]+>", "", (meta.get(k) or {}).get("value", "")).strip()
+            nom = f"commons-{len(gardees) + 1:02d}.jpg"
+            try:
+                image = requests.get(info["thumburl"], headers=ENTETE, timeout=60)
+                image.raise_for_status()
+            except requests.RequestException:
+                continue
+            with open(os.path.join(dossier, nom), "wb") as sortie:
+                sortie.write(image.content)
+            gardees.append({"fichier": nom, "vue": source, "titre": page.get("title"),
+                            "licence": valeur("LicenseShortName"), "auteur": valeur("Artist"),
+                            "page": info.get("descriptionurl")})
+            prises += 1
+            if prises >= COMMONS_PAR_VUE or len(gardees) >= COMMONS_MAX:
+                break
+        if len(gardees) >= COMMONS_MAX:
+            break
+    return gardees
+
+
+def photos_panoramax(repere, dossier):
+    """Les photos Panoramax qui montrent le monument (choisir_photos),
+    téléchargées en taille moyenne avec ce qu'il faut pour les citer ; [] si
+    le service ne répond pas. Le dossier est vidé d'abord : un kit refait ne
+    garde pas les photos d'une sélection précédente."""
+    dlon, dlat = PHOTOS_RAYON_M / repere.kx, PHOTOS_RAYON_M / M_PAR_DEGRE
+    try:
+        r = requests.get("https://api.panoramax.xyz/api/search", headers=ENTETE, timeout=60,
+                         params={"bbox": f"{repere.lon0 - dlon},{repere.lat0 - dlat},"
+                                         f"{repere.lon0 + dlon},{repere.lat0 + dlat}",
+                                 "limit": PHOTOS_DEMANDEES})
         r.raise_for_status()
         trouvees = r.json().get("features", [])
     except (requests.RequestException, ValueError):
         return []
+    if os.path.isdir(dossier):
+        for nom in os.listdir(dossier):
+            if (nom.endswith(".jpg") and not nom.startswith("commons-")) or nom == "photos.json":
+                os.remove(os.path.join(dossier, nom))
     os.makedirs(dossier, exist_ok=True)
     gardees = []
-    for f in trouvees:
+    for f, infos in choisir_photos(trouvees, repere):
         p, lien = f.get("properties") or {}, (f.get("assets") or {}).get("sd", {}).get("href")
         if not lien:
             continue
-        nom = f"{f['id']}.jpg"
+        nom = f"{'panorama' if infos['panorama'] else 'photo'}-{infos['distance']:03.0f}m-{f['id'][:8]}.jpg"
         try:
             image = requests.get(lien, headers=ENTETE, timeout=60)
             image.raise_for_status()
@@ -375,9 +541,9 @@ def photos_panoramax(west, south, east, north, dossier):
         with open(os.path.join(dossier, nom), "wb") as sortie:
             sortie.write(image.content)
         lon, lat = f["geometry"]["coordinates"][:2]
-        gardees.append({"fichier": nom, "lon": lon, "lat": lat, "azimut": p.get("view:azimuth"),
+        gardees.append({"fichier": nom, "lon": lon, "lat": lat, "azimut": p.get("view:azimuth"), **infos,
                         "date": (p.get("datetime") or "")[:10], "licence": p.get("license"),
-                        "auteur": ", ".join(a.get("name", "") for a in p.get("providers", []) if a.get("name")),
+                        "auteur": p.get("geovisio:producer"),
                         "page": f"https://api.panoramax.xyz/#focus=pic&pic={f['id']}"})
     return gardees
 
@@ -506,20 +672,28 @@ def preparer(cle, dossier, marge=MARGE_M):
         json.dump(kit, f, ensure_ascii=False, indent=1)
 
     wd = wikidata(tags["wikidata"]) if tags.get("wikidata") else {}
-    # Les photos un peu plus loin que la marge : celles prises du trottoir d'en face.
-    plus_lon, plus_lat = (PHOTOS_MARGE_M - marge) / repere.kx, (PHOTOS_MARGE_M - marge) / M_PAR_DEGRE
-    photos = photos_panoramax(west - plus_lon, south - plus_lat, east + plus_lon, north + plus_lat,
-                              os.path.join(dossier, "photos"))
+    photos = photos_panoramax(repere, os.path.join(dossier, "photos"))
     if photos:
         with open(os.path.join(dossier, "photos", "photos.json"), "w", encoding="utf-8") as f:
             json.dump(photos, f, ensure_ascii=False, indent=1)
+    categorie = wd.get("commons") or (tags.get("wikimedia_commons") or "").removeprefix("Category:")
+    dossier_commons = os.path.join(dossier, "photos")
+    if os.path.isdir(dossier_commons):
+        for nom in os.listdir(dossier_commons):
+            if nom.startswith("commons-") or nom == "commons.json":
+                os.remove(os.path.join(dossier_commons, nom))
+    commons = photos_commons(categorie, dossier_commons) if categorie else []
+    if commons:
+        with open(os.path.join(dossier_commons, "commons.json"), "w", encoding="utf-8") as f:
+            json.dump(commons, f, ensure_ascii=False, indent=1)
     ecrire_fiche(os.path.join(dossier, "fiche.md"), cle, tags, (lon0, lat0), sol0, empreintes, haut, classe,
-                 est, nord, wd, photos, coupes)
+                 est, nord, wd, photos, coupes, commons)
     print(f"  kit écrit dans {dossier} : surface de {len(triangles)} triangles, {len(coupes)} coupes, "
           f"{len(photos)} photos", flush=True)
 
 
-def ecrire_fiche(chemin, cle, tags, ancre_, sol0, empreintes, haut, classe, est, nord, wd, photos, coupes):
+def ecrire_fiche(chemin, cle, tags, ancre_, sol0, empreintes, haut, classe, est, nord, wd, photos, coupes,
+                 commons=()):
     lon0, lat0 = ancre_
     nom = tags.get("name") or cle
     dans = np.zeros(len(est), dtype=bool)
@@ -563,11 +737,20 @@ def ecrire_fiche(chemin, cle, tags, ancre_, sol0, empreintes, haut, classe, est,
                "- `points-lidar.ply` : tous les points, classe en couleur.",
                "- Comparer un export : `python outils/kit_monument.py comparer <ce dossier> <modèle.glb>`.", "",
                "## Photos", ""]
+    photos_commons_ = commons
     commons = wd.get("commons") or (tags.get("wikimedia_commons") or "").removeprefix("Category:")
     if commons:
         lignes.append(f"- Wikimedia Commons : [{commons}](https://commons.wikimedia.org/wiki/Category:"
-                      f"{urllib.parse.quote(commons.replace(' ', '_'))}), licences libres, à citer.")
-    lignes.append(f"- Panoramax : {len(photos)} photo(s) dans `photos/`, licence et auteur dans `photos/photos.json`.")
+                      f"{urllib.parse.quote(commons.replace(' ', '_'))}), licences libres, à citer ; "
+                      f"{len(photos_commons_)} photo(s) dans `photos/commons-*.jpg`, licence et auteur dans "
+                      "`photos/commons.json`.")
+    plates = [p for p in photos if not p["panorama"]]
+    licences = sorted({p["licence"] or "?" for p in photos})
+    lignes.append(f"- Panoramax : {len(plates)} photo(s) qui visent le monument (à {PHOTOS_VISEE_DEG:.0f}° près, "
+                  f"de {PHOTOS_DISTANCE_MIN_M:.0f} à {PHOTOS_RAYON_M:.0f} m) et {len(photos) - len(plates)} "
+                  f"panorama(s) à 360° à moins de {PANORAMAS_DISTANCE_MAX_M:.0f} m, dans `photos/` ; licences : "
+                  f"{', '.join(licences)} ; auteur, cap et distance de chacune dans `photos/photos.json`. "
+                  "Une texture tirée d'une photo CC BY-SA ne peut pas aller dans un modèle CC0.")
     recherche = urllib.parse.quote(f"{nom} {tags.get('addr:city', '')}".strip())
     lignes += [f"- Google Images : [recherche](https://www.google.com/search?tbm=isch&q={recherche}), "
                "**pour référence seulement** : 3dmr.eu publie sous CC0 ou CC BY 4.0, pas de texture tirée "
