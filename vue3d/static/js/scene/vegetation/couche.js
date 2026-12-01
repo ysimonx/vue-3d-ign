@@ -7,7 +7,8 @@ import { toLocal } from '../socle/projection.js';
 import { ySol, ENFONCEMENT } from '../terrain/etat.js';
 import { scene, camera } from '../socle/rendu.js';
 import { sphereEnglobante } from '../geometrie/normales.js';
-import { CIBLE } from '../batiments/etat.js';
+import { CIBLE, ZONES_MODELES } from '../batiments/etat.js';
+import { procheDUneZone } from '../geometrie/polygones.js';
 import {
     groupeVegetation, vegPrete, vegElements, poserVegetation, poserReconstructionVegetation,
     marquerVegetationReglee,
@@ -219,9 +220,16 @@ export function vegetationDessinee() {
         ...(ouvragesEnVolume && groupeOuvrages.visible ? OUVRAGES.masses_expliquees : []),
         ...(pointsNuage ? NUAGE.masses_expliquees : [])]);
     const houppiersExpliques = new Set(pointsNuage ? NUAGE.houppiers_expliques : []);
-    return expliquees.size || houppiersExpliques.size
+    // Un modèle 3D posé (couches/modeles3d) explique le sursol de son emprise :
+    // à la fontaine de la Rotonde, à Aix, le MNH faisait des statues et de la
+    // vasque des houppiers, dont les troncs traversaient le modèle. Ce qui
+    // reste dehors, les platanes de la place, reste un arbre. ZONES_MODELES
+    // n'est rempli que tant que le bouton des monuments est allumé.
+    const sousUnModele = e => ZONES_MODELES.length > 0 && procheDUneZone([e.x, e.y], ZONES_MODELES, 0);
+    return expliquees.size || houppiersExpliques.size || ZONES_MODELES.length
         ? vegElements.filter(e => (e.masse == null || !expliquees.has(e.masse))
-                                  && (e.houppier == null || !houppiersExpliques.has(e.houppier)))
+                                  && (e.houppier == null || !houppiersExpliques.has(e.houppier))
+                                  && !sousUnModele(e))
         : vegElements;
 }
 
@@ -319,7 +327,8 @@ function construireVegetation() {
         groupeVegetation.add(mesh);
     }
     // Troncs : un maillage instancié, posé par placerVegetation (gabaritTronc).
-    const arbres = vegElements.filter(aUnTronc);
+    // Ceux des arbres dessinés seulement : un houppier retiré ne laisse pas son tronc.
+    const arbres = dessines.filter(aUnTronc);
     if (arbres.length) {
         const garde = reprendre('tronc', arbres);
         const mesh = garde || new THREE.InstancedMesh(GEO_TRONC, MAT_TRONC, arbres.length);

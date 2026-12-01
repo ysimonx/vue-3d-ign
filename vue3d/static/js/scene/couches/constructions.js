@@ -7,7 +7,8 @@ import { ARTEFACT } from '../socle/chargement.js';
 import { toLocal } from '../socle/projection.js';
 import { terrain, relief, ySol, ENFONCEMENT, baseBatiment } from '../terrain/etat.js';
 import { scene } from '../socle/rendu.js';
-import { MAT_INCONNU } from '../batiments/etat.js';
+import { MAT_INCONNU, ZONES_MODELES, masqueParModele } from '../batiments/etat.js';
+import { procheDUneZone } from '../geometrie/polygones.js';
 import { ANGLE_PLI_TOIT, anneauVersShape } from '../batiments/toits.js';
 import { ajouterCiblesSurvol, majCiblesSurvol } from '../interface/survol.js';
 import { poserSurLeRelief } from '../terrain/relief.js';
@@ -26,7 +27,7 @@ const groupeConstructions = new THREE.Group();
 scene.add(groupeConstructions);
 const constructionsPosees = [];     // { objet, contour } ou { objet, lon, lat }
 const constructionsSurvol = [];
-ajouterCiblesSurvol(() => groupeConstructions.visible ? constructionsSurvol : []);
+ajouterCiblesSurvol(() => groupeConstructions.visible ? constructionsSurvol.filter(m => m.visible) : []);
 poserSurLeRelief({ construire: construireConstructions,
                    placer: () => { if (constructionsPosees.length) placerConstructions(); } });
 const SOURCES_HAUTEUR = { bdtopo: 'BD TOPO', lidar_hd: 'mesurée au LiDAR',
@@ -143,8 +144,24 @@ function construireConstructions() {
         constructionsSurvol.push(mesh);
     }
     document.getElementById('t-constructions').hidden = !constructionsPosees.length;
+    masquerConstructions();
     placerConstructions();
     majCiblesSurvol();
+}
+
+// Une construction qu'un modèle 3D recouvre (couches/modeles3d) n'est pas
+// dessinée tant que les monuments le sont : la BD TOPO fait de la colonne de
+// la Bastille une « autre construction élevée », un cylindre gris de 45 m (2,9 m de rayon)
+// posé à 1,5 m de l'axe du modèle, qui en cachait le fût de bronze. Un
+// réservoir suit la règle des bâtiments (masqueParModele) ; un point, celle
+// des points du nuage : à moins de 3 m de l'emprise du modèle.
+const MARGE_PONCTUELLE_M = 3;
+export function masquerConstructions() {
+    for (const c of constructionsPosees) {
+        c.objet.visible = !(c.contour ? masqueParModele(c.contour)
+            : ZONES_MODELES.length > 0
+              && procheDUneZone(toLocal(c.lon, c.lat), ZONES_MODELES, MARGE_PONCTUELLE_M));
+    }
 }
 
 /** Pieds sur le sol exagéré, hauteurs réelles : la règle des bâtiments. */

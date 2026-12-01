@@ -106,6 +106,22 @@ messages de commit et dans les commentaires des modules.
 
 ### Changé
 
+- **Un modèle 3D cache aussi les réservoirs et les mâts qu'il recouvre**
+  (30 novembre). La BD TOPO fait de la colonne de Juillet, place de la
+  Bastille, une « autre construction élevée » : un cylindre gris de 45 m, à
+  1,5 m de l'axe, qui cachait le fût de bronze de son modèle. Tant que les
+  monuments sont affichés, une construction ponctuelle à moins de 3 m de
+  l'emprise d'un modèle n'est plus dessinée (la marge des points du nuage),
+  un réservoir suit la règle des bâtiments ; éteindre « Monuments OSM » les
+  rend.
+
+- **… et les arbres que le LiDAR voyait sur le monument** (30 novembre).
+  Le MNH faisait des statues et de la vasque de la fontaine de la Rotonde, à
+  Aix, des houppiers dont les troncs traversaient le modèle. Un houppier ou
+  une masse de sursol posé dans l'emprise d'un modèle n'est plus dessiné, son
+  tronc non plus ; les platanes de la place, dehors, restent. Un houppier
+  retiré par le nuage (ouvrage ajouré) ne laisse plus son tronc non plus.
+
 - **Les toits sous les arbres jugés par le nuage LiDAR HD**, et non plus
   par l'orthophoto : la carte des classes de l'IGN (`IGNF_LIDAR-HD_CLASS`,
   la classification du nuage aplatie en 2D) dit où le nuage voit de la

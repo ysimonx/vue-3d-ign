@@ -19,6 +19,8 @@ import { citerSource, majCredits } from '../interface/credits.js';
 import { RETARD_ETAT_MONUMENTS_MS, etatCouche } from '../interface/etat-couche.js';
 import { poserSurLeRelief } from '../terrain/relief.js';
 import { masquerPointsSous } from './nuage.js';
+import { masquerConstructions } from './constructions.js';
+import { reconstruireVegetation } from '../vegetation/etat.js';
 
 // OpenStreetMap relie un objet à un modèle par le tag `3dmr=<id>` ; le service
 // dit où ils sont (/api/modeles, vue3d/modeles3d.py), la page lit le `.glb` à
@@ -225,6 +227,9 @@ function appliquerMasques() {
     groupeModeles.visible = monumentsActifs;
     const zones = monumentsActifs ? poses.flatMap(p => p.zones) : [];
     poserZonesModeles(zones);
+    masquerConstructions();
+    // Les houppiers et les masses sous l'emprise (vegetationDessinee).
+    reconstruireVegetation();
     masquerPointsSous(zones.length ? (lon, lat) => procheDUneZone(toLocal(lon, lat), zones, MARGE_POINTS_M)
                                    : null);
     // L'ombre est figée pendant le mouvement (interface/boucle).
