@@ -6,61 +6,17 @@ import { ORIGINE } from '../socle/monde.js';
 import { renderer, scene, camera } from '../socle/rendu.js';
 import { voiture, camVue } from '../socle/etat.js';
 import { uniformsBati } from '../carres/batiments.js';
+import { construireCarrosserie } from './carrosserie.js';
 
-// Une berline stylisée, à l'échelle (4,7 × 1,85 m) tant que la caméra est
-// proche, puis grossie avec son recul comme l'icône d'un GPS : à 600 m, une
-// voiture réelle ne ferait que quelques pixels. Grossie dès le recul par
-// défaut (recul ÷ 24, ×1,9 à 45 m), elle faisait 3,5 m de large et couvrait
-// 70 % de la route Cézanne sous elle, « très grosse par rapport à la route ».
+// Un coupé galbé (interface/carrosserie), à l'échelle (4,6 × 1,9 m) tant
+// que la caméra est proche, puis grossi avec son recul comme l'icône d'un
+// GPS : à 600 m, une voiture réelle ne ferait que quelques pixels. Grossie
+// dès le recul par défaut (recul ÷ 24, ×1,9 à 45 m), elle faisait 3,5 m de
+// large et couvrait 70 % de la route Cézanne sous elle, « très grosse par
+// rapport à la route ».
 const maquette = new THREE.Group();
-const MAT_CAISSE = new THREE.MeshLambertMaterial({ color: 0xf2f4f6 });
-const MAT_VITRES = new THREE.MeshLambertMaterial({ color: 0x1b2430 });
-const MAT_PNEUS = new THREE.MeshLambertMaterial({ color: 0x15171a });
-const MAT_PHARES = new THREE.MeshBasicMaterial({ color: 0xfffbe8 });
-const MAT_FEUX = new THREE.MeshBasicMaterial({ color: 0xe0242a });
 (function construireMaquette() {
-    const extruder = (forme, largeur, mat) => {
-        const geo = new THREE.ExtrudeGeometry(forme, { depth: largeur, bevelEnabled: true, bevelThickness: 0.06,
-                                                       bevelSize: 0.06, bevelSegments: 2, curveSegments: 8 });
-        geo.translate(0, 0, -largeur / 2);
-        return new THREE.Mesh(geo, mat);
-    };
-    const caisse = new THREE.Shape();
-    caisse.moveTo(-2.3, 0.3); caisse.lineTo(2.2, 0.3);
-    caisse.quadraticCurveTo(2.36, 0.32, 2.36, 0.56);
-    caisse.quadraticCurveTo(2.32, 0.8, 1.95, 0.86);
-    caisse.lineTo(0.95, 0.95); caisse.lineTo(-1.9, 0.98); caisse.lineTo(-2.1, 0.95);
-    caisse.quadraticCurveTo(-2.3, 0.92, -2.32, 0.7); caisse.lineTo(-2.3, 0.3);
-    maquette.add(extruder(caisse, 1.74, MAT_CAISSE));
-    // Une lunette arrière longue et couchée, en fastback : droite, elle
-    // donnait à la voiture vue de derrière l'air d'une camionnette.
-    const verriere = new THREE.Shape();
-    verriere.moveTo(0.95, 0.94);
-    verriere.quadraticCurveTo(0.35, 1.36, -0.15, 1.4);
-    verriere.quadraticCurveTo(-1.1, 1.4, -1.9, 0.97);
-    verriere.lineTo(0.95, 0.94);
-    maquette.add(extruder(verriere, 1.42, MAT_VITRES));
-    // Le pavillon, couleur de caisse, posé sur la verrière entre le pare-brise
-    // et la lunette (les courbes de celle-ci passent par 1,356 m en x = 0,1
-    // et par 1,331 m en x = −0,89) : vue d'en haut, une berline et non une
-    // vitre d'un seul tenant.
-    const pavillon = new THREE.Shape();
-    pavillon.moveTo(0.1, 1.33); pavillon.lineTo(0.1, 1.372);
-    pavillon.quadraticCurveTo(-0.2, 1.43, -0.89, 1.35); pavillon.lineTo(-0.89, 1.31);
-    pavillon.lineTo(0.1, 1.33);
-    maquette.add(extruder(pavillon, 1.28, MAT_CAISSE));
-    const roue = new THREE.CylinderGeometry(0.34, 0.34, 0.26, 18);
-    roue.rotateX(Math.PI / 2);
-    for (const [x, z] of [[1.42, 0.82], [1.42, -0.82], [-1.42, 0.82], [-1.42, -0.82]]) {
-        const r = new THREE.Mesh(roue, MAT_PNEUS);
-        r.position.set(x, 0.34, z);
-        maquette.add(r);
-    }
-    const feu = new THREE.BoxGeometry(0.08, 0.1, 0.42);
-    for (const z of [0.58, -0.58]) {
-        const p = new THREE.Mesh(feu, MAT_PHARES); p.position.set(2.36, 0.66, z); maquette.add(p);
-        const f = new THREE.Mesh(feu, MAT_FEUX); f.position.set(-2.36, 0.8, z); maquette.add(f);
-    }
+    maquette.add(construireCarrosserie());
     // L'ombre : une tache douce sous la caisse, sans carte d'ombre.
     const toile = document.createElement('canvas');
     toile.width = toile.height = 64;

@@ -22,6 +22,7 @@ import './route/limitations.js';
 import './route/signalisation.js';
 import './carres/selection.js';
 import { HAUTEUR, majBoutonVue } from './interface/camera.js';
+import './interface/carrosserie.js';
 import './interface/maquette.js';
 import './route/voiture.js';
 import './route/guidage.js';

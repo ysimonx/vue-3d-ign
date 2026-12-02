@@ -106,6 +106,15 @@ messages de commit et dans les commentaires des modules.
 
 ### Changé
 
+- **Un coupé à la place de la berline de la vue en voiture** (2 décembre).
+  La maquette était un profil de côté extrudé sur la largeur, aux flancs
+  plats, « vraiment moche, Lego ». Elle est maintenant un volume galbé fait
+  de sections transversales lissées sur la longueur
+  (`static/js/voiture/interface/carrosserie.js`) : capot plongeant, ailes
+  gonflées au-dessus des roues, pavillon fuyant, passages de roue, jantes à
+  cinq branches, phares en lames et bandeau de feux. Elle est rouge et non
+  plus blanche, et garde son toit couleur de caisse vu d'en haut.
+
 - **Un modèle 3D cache aussi les réservoirs et les mâts qu'il recouvre**
   (30 novembre). La BD TOPO fait de la colonne de Juillet, place de la
   Bastille, une « autre construction élevée » : un cylindre gris de 45 m, à
