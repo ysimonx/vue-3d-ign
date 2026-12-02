@@ -15,6 +15,22 @@ messages de commit et dans les commentaires des modules.
 
 ### Ajouté
 
+- **Le réseau électrique d'Enedis, en lumière** (2 décembre). Le bouton
+  « Réseau Enedis » lit l'open data d'Enedis autour du point
+  (`/api/enedis`, `vue3d/enedis.py`, au clic seulement et daté, comme les
+  bornes) : lignes moyenne et basse tension, aériennes et souterraines,
+  poteaux et postes de transformation. Les lignes aériennes sont tendues de
+  support en support, les câbles enterrés courent en rubans au ras des rues,
+  chaque poste porte un faisceau qui se voit de loin, et des impulsions de
+  courant parcourent le tout ; « Voir de nuit » passe l'heure à 21 h, où le
+  réseau se lit le mieux. Autour de Puyloubier : 1,7 km de basse tension
+  aérienne, 12,5 km de câbles souterrains, 113 poteaux et 7 postes. Enedis ne
+  publie que des positions, et les dit indicatives : la moyenne tension est
+  attachée à 10,5 m (le LiDAR HD accroche les câbles d'une ligne de Fruges à
+  9,5 m du sol en médiane, et à 3 à 30 m du tracé publié), la basse tension à
+  7,5 m sur poteau et 5,5 m le long des façades, conventions que l'infobulle
+  rappelle. Licence Ouverte 2.0, poteaux sous ODbL.
+
 - **Les modèles 3D du 3D Model Repository à la place des blocs des
   monuments** (29 novembre). OpenStreetMap relie un objet à un maillage de
   [3dmr.eu](https://3dmr.eu) par le tag `3dmr=<id>` : la tour Eiffel

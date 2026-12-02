@@ -47,7 +47,7 @@ node outils/essai-guidage.mjs "http://localhost:8080/voiture?simu=1&lat=43.5263&
 ```
 vue3d/
   app.py        l'application Flask et l'état du service (cache, stocks, quotas) ; quota de scènes neuves par IP (VUE3D_QUOTA, VUE3D_PROXY derrière un proxy)
-  routes/       les routes, un blueprint par page : scene.py (/, /api/scene, /api/ortho, /api/monuments, /api/modeles, /api/eoliennes, /api/ouvrages, /api/nuage, /api/piscines, /api/navires, /api/vehicules, /api/panneaux, /api/roofer, /api/dpe, /api/dvf, /api/bornes, /api/solaire, /api/avancement, POST /api/reconstruire, GET et POST /api/avis), voiture.py (/voiture, /api/carre, /api/vegetation, /api/vitesses, /api/signalisation, /api/bornes-bloc, POST /api/signalement), service.py (/api/tuile, /api/sante)
+  routes/       les routes, un blueprint par page : scene.py (/, /api/scene, /api/ortho, /api/monuments, /api/modeles, /api/eoliennes, /api/ouvrages, /api/nuage, /api/piscines, /api/navires, /api/vehicules, /api/panneaux, /api/roofer, /api/dpe, /api/dvf, /api/bornes, /api/enedis, /api/solaire, /api/avancement, POST /api/reconstruire, GET et POST /api/avis), voiture.py (/voiture, /api/carre, /api/vegetation, /api/vitesses, /api/signalisation, /api/bornes-bloc, POST /api/signalement), service.py (/api/tuile, /api/sante)
   scene.py      assemblage d'une scène, cache disque par point arrondi
   couches.py    lecture WFS (bâtiments, végétation, BD Forêt, routes)
   batiments.py  bâtiments découpés sur l'emprise, en retrait du bord
@@ -75,6 +75,7 @@ vue3d/
   dpe.py        DPE de l'ADEME rattachés aux bâtiments (RNB, sinon adresse à 5 m) : couche à part, lue au clic seulement, datée
   dvf.py        ventes DVF (fichiers Etalab) jointes aux parcelles du cadastre IGN : couche à part, lue au clic seulement, datée
   bornes.py     bornes de recharge (Base nationale des IRVE, API tabulaire de data.gouv.fr) réunies par station : couche à part, lue au clic seulement, datée ; pour la voiture, par bloc de 4 km (cache/carres/bornes-v1/), relu après 7 jours
+  enedis.py     réseau de distribution d'Enedis (open data data-fair : lignes HTA et BT aériennes et souterraines, poteaux, postes) : couche à part, lue au clic seulement, datée ; positions seules, hauteurs conventionnelles dans la page (couches/enedis.js), tracés indicatifs
   carres.py     carrés de 500 m de la vue en voiture, grille Lambert-93 : bâtiments, routes, et voies ferrées et passerelles au-dessus du sol (`ponts`), BD TOPO lus en EPSG:2154 (cache/carres/), sans scène ni MNH ; leurs arbres en couche à part (/api/vegetation, houppiers.py sur le MNH à 0,5 m) ; quota à part (CARRES_PAR_HEURE)
   vitesses.py   limitations de vitesse des carrés de la voiture (/api/vitesses) : maxspeed OpenStreetMap (Overpass, par bloc de 2 km gardé dans cache/carres/), rapproché des tronçons BD TOPO sens par sens, sinon règle générale marquée estimée ; couche à part
   signalisation.py  stops, cédez-le-passage et feux de la voiture (/api/signalisation) : nœuds OpenStreetMap et leurs voies (Overpass, par bloc de 2 km gardé dans cache/carres/, mêmes places que vitesses.py), rattachés au tronçon BD TOPO et au sens ; sans sens saisi, vers le carrefour le plus proche ; un feu de carrefour sur chaque tronçon qui y arrive ; couche à part

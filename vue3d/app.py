@@ -4,7 +4,7 @@ Les routes sont rangées par page, chacune dans son blueprint :
 
     vue3d/routes/scene.py     /, /api/scene et les couches d'un point (ortho,
                               monuments, éoliennes, ouvrages, nuage, détections,
-                              panneaux, DPE, DVF, bornes), /api/avancement, /api/reconstruire,
+                              panneaux, DPE, DVF, bornes, Enedis), /api/avancement, /api/reconstruire,
                               /api/avis
     vue3d/routes/voiture.py   /voiture, ses carrés (/api/carre, /api/vegetation,
                               /api/vitesses, /api/signalisation), /api/bornes-bloc,
@@ -31,6 +31,7 @@ from flask import Flask
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .bornes import BLOCS_PAR_HEURE, BlocsBornes, fetch_bornes
+from .enedis import fetch_enedis
 from .carres import (CARRES_PAR_HEURE, VEGETATION_VERSION, CarreIndisponible, Carres, fetch_carre,
                      fetch_vegetation)
 from .dpe import fetch_dpe
@@ -134,10 +135,10 @@ def creer_app(dossier_cache=None, construire=construire_scene, lire_monuments=No
               lire_bornes=fetch_bornes, lire_carre=fetch_carre, quota_carres=None,
               lire_vegetation=fetch_vegetation, lire_vitesses=None, lire_signalisation=None,
               lire_solaire=fetch_solaire, osm=None, lire_eoliennes=None, lire_roofer=None,
-              lire_modeles=None, dossier_modeles=None):
+              lire_modeles=None, dossier_modeles=None, lire_enedis=fetch_enedis):
     """`construire`, `lire_monuments`, `lire_eoliennes`, `lire_ouvrages`, `lire_vehicules`,
     `lire_panneaux`, `lire_nuage`, `lire_dpe`, `lire_dvf`, `lire_mer`,
-    `lire_bornes` et `lire_solaire` sont injectables
+    `lire_bornes`, `lire_enedis` et `lire_solaire` sont injectables
     pour les tests, qui n'appellent ni l'IGN, ni Overpass, ni l'ADEME, ni
     data.gouv, ni PVGIS, et ne chargent aucun réseau ni registre. `lire_vehicules` :
     de `vehicules.lecteur()` ; None, le service n'a ni véhicules, ni piscines,
@@ -207,7 +208,7 @@ def creer_app(dossier_cache=None, construire=construire_scene, lire_monuments=No
                   lire_ouvrages=lire_ouvrages, lire_vehicules=lire_vehicules, lire_panneaux=lire_panneaux,
                   lire_nuage=lire_nuage, lire_dpe=lire_dpe, lire_dvf=lire_dvf,
                   lire_mer=lire_mer, lire_bornes=lire_bornes, lire_solaire=lire_solaire,
-                  lire_roofer=lire_roofer)
+                  lire_roofer=lire_roofer, lire_enedis=lire_enedis)
     # Hors du dossier des versions de scène : une tuile ne dépend pas de
     # SCENE_VERSION. Sur un disque externe, le dossier n'est jamais créé ici
     # (tuiles.Stock, `creer`).

@@ -20,6 +20,7 @@
     GET /api/dpe?lat=…&lon=…         les DPE de l'ADEME, à la demande de la page seulement
     GET /api/dvf?lat=…&lon=…         les ventes DVF des parcelles, de même
     GET /api/bornes?lat=…&lon=…      les bornes de recharge (IRVE, data.gouv.fr), de même
+    GET /api/enedis?lat=…&lon=…      le réseau de distribution d'Enedis (open data), de même
     GET /api/solaire?lat=…&lon=…     l'année type du rayonnement (PVGIS), de même
     GET /api/avancement?lat=…&lon=…  l'étape de la construction en cours
     POST /api/reconstruire?lat=…&lon=…   la scène et ses couches mises de côté,
@@ -39,9 +40,10 @@ from flask import Blueprint, current_app, jsonify, request, send_from_directory
 
 from ..avis import AVIS_OCTETS_MAX, AvisComplets, AvisInvalide
 from ..modeles3d import FICHIER_MODELE, ModelesIndisponibles, modeles_pour_emprise
-from ..scene import (NOM_BORNES, NOM_DPE, NOM_DVF, NOM_EOLIENNES, NOM_MONUMENTS, NOM_NUAGE, NOM_NUAGE_PROCHE,
-                     NOM_ORTHO, NOM_OUVRAGES, NOM_PANNEAUX, NOM_ROOFER, NOM_SCENE, NOM_SOLAIRE, BornesIndisponibles,
-                     DpeIndisponibles, DvfIndisponible, EoliennesIndisponibles, HorsEmprise,
+from ..scene import (NOM_BORNES, NOM_DPE, NOM_DVF, NOM_ENEDIS, NOM_EOLIENNES, NOM_MONUMENTS, NOM_NUAGE,
+                     NOM_NUAGE_PROCHE, NOM_ORTHO, NOM_OUVRAGES, NOM_PANNEAUX, NOM_ROOFER, NOM_SCENE, NOM_SOLAIRE,
+                     BornesIndisponibles, DpeIndisponibles, DvfIndisponible, EnedisIndisponible,
+                     EoliennesIndisponibles, HorsEmprise,
                      MonumentsIndisponibles,
                      NuageIndisponible, OuvragesIndisponibles, PanneauxIndisponibles,
                      ReconstructionRefusee, RooferIndisponible, SceneIncomplete, SolaireIndisponible, VehiculesDesactives,
@@ -135,6 +137,8 @@ def blueprint(cache, construire, quota, avis, quota_avis, lire_modeles, surcharg
                 return cache.obtenir_dvf(*p, construire=construire, zone=zone), None
             if couche == NOM_BORNES:
                 return cache.obtenir_bornes(*p, construire=construire, zone=zone), None
+            if couche == NOM_ENEDIS:
+                return cache.obtenir_enedis(*p, construire=construire, zone=zone), None
             if couche == NOM_SOLAIRE:
                 return cache.obtenir_solaire(*p, construire=construire, zone=zone), None
             if couche == COUCHE_PISCINES:
@@ -206,6 +210,11 @@ def blueprint(cache, construire, quota, avis, quota_avis, lire_modeles, surcharg
             log.warning("Bornes de recharge indisponibles pour %s : %s", p, exc)
             return None, erreur(503, "La base des bornes de recharge de data.gouv.fr n'a pas "
                                 f"répondu ({exc}). Rien n'a été mis en cache : réessayez "
+                                "dans quelques instants.")
+        except EnedisIndisponible as exc:
+            log.warning("Réseau Enedis indisponible pour %s : %s", p, exc)
+            return None, erreur(503, "L'open data d'Enedis n'a pas répondu ("
+                                f"{exc}). Rien n'a été mis en cache : réessayez "
                                 "dans quelques instants.")
         except SolaireIndisponible as exc:
             log.warning("Climat solaire indisponible pour %s : %s", p, exc)
@@ -398,6 +407,13 @@ def blueprint(cache, construire, quota, avis, quota_avis, lire_modeles, surcharg
         """Les bornes de recharge autour du point, réunies par station : au
         clic, comme les DPE."""
         return couche(NOM_BORNES)
+
+    @bp.get("/api/enedis")
+    def enedis():
+        """Le réseau de distribution d'Enedis autour du point : lignes
+        aériennes et souterraines, poteaux, postes. Au clic, comme les
+        bornes."""
+        return couche(NOM_ENEDIS)
 
     @bp.get("/api/solaire")
     def solaire():

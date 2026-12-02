@@ -19,6 +19,7 @@ export const URL_ROOFER = `api/roofer?${REQUETE}`;
 export const URL_DPE = `api/dpe?${REQUETE}`;
 export const URL_DVF = `api/dvf?${REQUETE}`;
 export const URL_BORNES = `api/bornes?${REQUETE}`;
+export const URL_ENEDIS = `api/enedis?${REQUETE}`;
 export const URL_SOLAIRE = `api/solaire?${REQUETE}`;
 
 /**

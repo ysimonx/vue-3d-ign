@@ -77,6 +77,7 @@ from .constructions import (COUCHE_PONCTUELLES, COUCHE_RESERVOIRS,
 from .couches import (COUCHE_BATIMENTS, COUCHE_FORET, COUCHE_ROUTES,
                       COUCHE_VEGETATION, lire_couche)
 from .bornes import BORNES_VERSION, bornes_pour_emprise, fetch_bornes
+from .enedis import ENEDIS_VERSION, enedis_pour_emprise, fetch_enedis
 from .dpe import DPE_VERSION, dpe_pour_emprise, fetch_dpe
 from .dvf import DVF_VERSION, dvf_pour_emprise, fetch_dvf
 from .eoliennes import EOLIENNES_VERSION, eoliennes_pour_emprise, fetch_eoliennes
@@ -204,6 +205,8 @@ NOM_NUAGE_PROCHE = f"nuage-proche-v{NUAGE_VERSION}.json.gz"
 NOM_DPE = f"dpe-v{DPE_VERSION}.json.gz"
 NOM_DVF = f"dvf-v{DVF_VERSION}.json.gz"
 NOM_BORNES = f"bornes-v{BORNES_VERSION}.json.gz"
+# Le réseau d'Enedis, de même.
+NOM_ENEDIS = f"enedis-v{ENEDIS_VERSION}.json.gz"
 # Le climat solaire de PVGIS, de même : la page en calcule l'ensoleillement des toits.
 NOM_SOLAIRE = f"solaire-v{SOLAIRE_VERSION}.json.gz"
 
@@ -264,6 +267,10 @@ class DvfIndisponible(RuntimeError):
 
 class BornesIndisponibles(RuntimeError):
     """La base des bornes de recharge n'a pas répondu : rien n'est mis en cache."""
+
+
+class EnedisIndisponible(RuntimeError):
+    """L'open data d'Enedis n'a pas répondu : rien n'est mis en cache."""
 
 
 class SolaireIndisponible(RuntimeError):
@@ -808,7 +815,7 @@ class Cache:
                  lire_vehicules=None, lire_panneaux=None, lire_nuage=fetch_nuage,
                  lire_dpe=fetch_dpe, lire_dvf=fetch_dvf, lire_mer=fetch_mer,
                  lire_bornes=fetch_bornes, lire_solaire=fetch_solaire,
-                 lire_eoliennes=fetch_eoliennes, lire_roofer=None):
+                 lire_eoliennes=fetch_eoliennes, lire_roofer=None, lire_enedis=fetch_enedis):
         """`lire_vehicules` : de `vehicules.lecteur()`, ou une doublure qui a
         la même forme — `mode`, `detecteurs`, `orthophoto(emprise)` -> tableau
         RGB, `piscines(emprise, rgb=None)`, `navires(emprise, rgb=None)` et
@@ -854,6 +861,7 @@ class Cache:
         self.lire_dvf = lire_dvf
         self.lire_mer = lire_mer
         self.lire_bornes = lire_bornes
+        self.lire_enedis = lire_enedis
         self.lire_solaire = lire_solaire
         self._lectures = {}
         self._taches = {
@@ -1374,6 +1382,21 @@ class Cache:
             NOM_BORNES, lat, lon, construire, self.lire_bornes,
             lambda message: BornesIndisponibles(f"bornes de recharge illisibles : {message}"),
             lambda bbox, brut, scene: bornes_pour_emprise(*bbox, brut), zone=zone)
+
+    def obtenir_enedis(self, lat, lon, construire=construire, zone=None):
+        """Chemin du dossier où la couche du réseau Enedis du point est écrite.
+
+        Jamais lue d'avance, datée, relue par « Reconstruire la scène »,
+        comme les bornes ; elle ne lit rien de la scène (vue3d/enedis.py).
+
+        Raises:
+            EnedisIndisponible si l'open data d'Enedis n'a pas répondu : rien
+            n'est écrit, la demande suivante réessaie.
+        """
+        return self._obtenir_couche(
+            NOM_ENEDIS, lat, lon, construire, self.lire_enedis,
+            lambda message: EnedisIndisponible(f"réseau Enedis illisible : {message}"),
+            lambda bbox, brut, scene: enedis_pour_emprise(*bbox, brut), zone=zone)
 
     def obtenir_solaire(self, lat, lon, construire=construire, zone=None):
         """Chemin du dossier où le climat solaire du point est écrit.

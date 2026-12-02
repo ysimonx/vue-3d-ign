@@ -37,6 +37,7 @@ import { chargerPanneaux } from './couches/panneaux.js';
 import { chargerRoofer } from './couches/roofer.js';
 import './couches/foncier.js';
 import './couches/bornes.js';
+import './couches/enedis.js';
 import './couches/solaire.js';
 import './interface/position.js';
 import './vegetation/textures.js';
