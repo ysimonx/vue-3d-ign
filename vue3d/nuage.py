@@ -58,12 +58,23 @@ journal = logging.getLogger(__name__)
 # 2 : la raison de chaque ouvrage ajouré (ajoures_detail), que la fiche dit.
 # 3 : le sol vu sous une structure, et non plus le sol vu seul — une cour à
 #     ciel ouvert n'est plus un ouvrage ajouré.
-NUAGE_VERSION = 3
+# 4 : les points qui peuvent être des câbles (`fils`), pour recaler les lignes
+#     moyenne tension d'Enedis (vue3d/enedis.py) sans relire le nuage.
+NUAGE_VERSION = 4
 
 COUCHE_DALLES = "IGNF_LIDAR-HD_METADONNEE:metadata"
 CLASSE_SOL = 2
 # Bâtiment, tablier de pont, sursol pérenne, divers bâtis.
 CLASSES_BATI = (6, 17, 64, 67)
+# Les câbles. Mesuré le 2 décembre 2026 sur 500 m × 500 m à Fruges (4,2
+# millions de points) : ceux d'une ligne moyenne tension en plein champ ne
+# laissent que 23 points, tous non classés (classe 1), entre 7 et 12,6 m du
+# sol, un tous les 20 à 25 m. La fourchette laisse dehors le non classé au
+# ras du sol (9 713 des 9 765 points de la classe 1 y sont sous 1 m) ; le sol
+# d'un point est le plus bas de sa maille de FIL_SOL_PAS_M.
+FIL_CLASSES = (1,)
+FIL_H_MIN_M, FIL_H_MAX_M = 4.0, 25.0
+FIL_SOL_PAS_M = 5.0
 
 # Octets lus par requête au moins. Les nœuds de l'octree sont gros (700 Ko en
 # moyenne) : à la tour Eiffel, 30 requêtes et 20,9 Mo par blocs de 64 Ko, 28
@@ -376,7 +387,7 @@ def fetch_nuage(west, south, east, north, lire=lire_plage, proche_m=None, cote_m
         return grille
 
     bati = np.isin(classe, CLASSES_BATI)
-    brut = {"x": x[bati], "y": y[bati], "z": z[bati], "classe": classe[bati],
+    brut = {"x": x[bati], "y": y[bati], "z": z[bati], "classe": classe[bati], "fils": points_de_fil(x, y, z, classe),
             "grilles": {"x0": x0, "y0": y0, "pas": PAS_SOL_VU_M,
                         "sol": vu(classe == CLASSE_SOL), "bati": vu(bati)}}
     if proche_m:
@@ -384,6 +395,31 @@ def fetch_nuage(west, south, east, north, lire=lire_plage, proche_m=None, cote_m
     elif cote_max_m:
         brut["boite"] = (x0, y0, x1, y1)
     return brut
+
+
+def points_de_fil(x, y, z, classe):
+    """Les points qui peuvent être des câbles : (x, y, hauteur au-dessus du sol)."""
+    sol = classe == CLASSE_SOL
+    if not len(x) or not sol.any():
+        return np.empty(0), np.empty(0), np.empty(0)
+    x0, y0 = x.min(), y.min()
+    i, j = ((x - x0) // FIL_SOL_PAS_M).astype(int), ((y - y0) // FIL_SOL_PAS_M).astype(int)
+    grille = np.full((i.max() + 1, j.max() + 1), np.inf)
+    np.minimum.at(grille, (i[sol], j[sol]), z[sol])
+    h = z - grille[i, j]
+    fil = np.isin(classe, FIL_CLASSES) & np.isfinite(h) & (h > FIL_H_MIN_M) & (h < FIL_H_MAX_M)
+    return x[fil], y[fil], h[fil]
+
+
+def fils_en_clair(couche):
+    """Les points de câble d'une couche du nuage : {"x", "y", "h"} en
+    Lambert-93 et mètres, ou None sans couche (hors couverture)."""
+    if not couche or "fils" not in couche:
+        return None
+    f = couche["fils"]
+    lire = lambda cle, type_: np.frombuffer(base64.b64decode(f[cle]), dtype=type_)  # noqa: E731
+    return {"x": (f["x0"] + lire("x", "<i4") / 10).tolist(), "y": (f["y0"] + lire("y", "<i4") / 10).tolist(),
+            "h": (lire("h", "<u2") / 100).tolist()}
 
 
 def altitudes(relief, lon, lat):
@@ -594,6 +630,9 @@ def nuage_pour_emprise(west, south, east, north, brut, relief, batiments=None, m
                  "%d masses et %d houppiers expliqués", " proche" if brut.get("proche") else "",
                  len(lon), int(dans.sum()), len(cles), len(expliquees), len(houppiers_expliques))
     proche = {cle: interieur_degres(*brut[cle]) for cle in ("proche", "boite") if brut.get(cle)}
+    # Les câbles, en décimètres Lambert-93 depuis l'angle sud-ouest de la boîte lue.
+    fx, fy, fh = brut.get("fils") or (np.empty(0), np.empty(0), np.empty(0))
+    fx0, fy0 = math.floor(brut["grilles"]["x0"]), math.floor(brut["grilles"]["y0"])
     return {
         "version": NUAGE_VERSION,
         "origine": [west, south],
@@ -607,5 +646,9 @@ def nuage_pour_emprise(west, south, east, north, brut, relief, batiments=None, m
         "ajoures_detail": details,
         "masses_expliquees": expliquees,
         "houppiers_expliques": houppiers_expliques,
+        "fils": {"x0": fx0, "y0": fy0, "n": int(len(fx)),
+                 "x": _b64(np.round((np.asarray(fx) - fx0) * 10).astype("<i4")),
+                 "y": _b64(np.round((np.asarray(fy) - fy0) * 10).astype("<i4")),
+                 "h": _b64(np.clip(np.round(np.asarray(fh) * 100), 0, 65535).astype("<u2"))},
         **proche,
     }

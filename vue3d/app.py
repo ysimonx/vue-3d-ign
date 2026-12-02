@@ -31,7 +31,11 @@ from flask import Flask
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .bornes import BLOCS_PAR_HEURE, BlocsBornes, fetch_bornes
-from .enedis import fetch_enedis
+from .enedis import BLOC_JOURS as ENEDIS_BLOC_JOURS
+from .enedis import BLOC_VERSION as ENEDIS_BLOC_VERSION
+from .enedis import BLOCS_PAR_HEURE as ENEDIS_BLOCS_PAR_HEURE
+from .enedis import enedis_du_bloc, fetch_enedis, fetch_reseau
+from .enedis import verifier_bloc as verifier_bloc_enedis
 from .carres import (CARRES_PAR_HEURE, VEGETATION_VERSION, CarreIndisponible, Carres, fetch_carre,
                      fetch_vegetation)
 from .dpe import fetch_dpe
@@ -135,7 +139,8 @@ def creer_app(dossier_cache=None, construire=construire_scene, lire_monuments=No
               lire_bornes=fetch_bornes, lire_carre=fetch_carre, quota_carres=None,
               lire_vegetation=fetch_vegetation, lire_vitesses=None, lire_signalisation=None,
               lire_solaire=fetch_solaire, osm=None, lire_eoliennes=None, lire_roofer=None,
-              lire_modeles=None, dossier_modeles=None, lire_enedis=fetch_enedis):
+              lire_modeles=None, dossier_modeles=None, lire_enedis=fetch_enedis,
+              lire_reseau=fetch_reseau):
     """`construire`, `lire_monuments`, `lire_eoliennes`, `lire_ouvrages`, `lire_vehicules`,
     `lire_panneaux`, `lire_nuage`, `lire_dpe`, `lire_dvf`, `lire_mer`,
     `lire_bornes`, `lire_enedis` et `lire_solaire` sont injectables
@@ -254,6 +259,10 @@ def creer_app(dossier_cache=None, construire=construire_scene, lire_monuments=No
     quota_carres = Quota(quota_carres) if quota_carres else None
     blocs_bornes = BlocsBornes(cache.dossier, lire=lire_bornes)
     quota_blocs = Quota(BLOCS_PAR_HEURE) if quota else None
+    blocs_enedis = BlocsBornes(cache.dossier, lire=lire_reseau, sous_dossier=f"enedis-v{ENEDIS_BLOC_VERSION}",
+                               du_bloc=enedis_du_bloc, verifier=verifier_bloc_enedis,
+                               jours=ENEDIS_BLOC_JOURS, libelle="Réseau Enedis")
+    quota_enedis = Quota(ENEDIS_BLOCS_PAR_HEURE) if quota else None
     signalements = Signalements(os.path.join(cache.dossier, "signalements"))
     quota_signalements = Quota(SIGNALEMENTS_PAR_HEURE) if quota else None
     avis = Avis(os.path.join(cache.dossier, "avis"))
@@ -274,6 +283,7 @@ def creer_app(dossier_cache=None, construire=construire_scene, lire_monuments=No
                                                   surcharges))
     app.register_blueprint(routes_voiture.blueprint(
         carres, vegetations, vitesses, signalisation, quota_carres, blocs_bornes, quota_blocs,
+        blocs_enedis, quota_enedis,
         signalements, quota_signalements))
     app.register_blueprint(routes_service.blueprint(cache, stock, quota_tuiles, quota_reserve))
     return app

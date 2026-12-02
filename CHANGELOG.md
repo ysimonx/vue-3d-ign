@@ -31,6 +31,20 @@ messages de commit et dans les commentaires des modules.
   7,5 m sur poteau et 5,5 m le long des façades, conventions que l'infobulle
   rappelle. Licence Ouverte 2.0, poteaux sous ODbL.
 
+- **… recalé sur le LiDAR HD, et dans la voiture** (2 décembre). Les lignes
+  moyenne tension aériennes sont recalées sur les câbles que le laser
+  accroche : la couche du nuage (version 4, relue une fois par lieu) garde
+  les points non classés entre 4 et 25 m du sol, et sur chaque portée qui en
+  porte au moins quatre alignés, les supports rejoignent la droite qu'ils
+  dessinent, à la hauteur mesurée ; l'infobulle dit combien de portées l'ont
+  été. Le nuage n'est jamais relu pour cela : le relire au clic coûtait une
+  minute et 46 Mo par dalle à Fruges, et la Géoplateforme a répondu 429 au
+  deuxième essai. La vue en voiture a son bouton « Réseau » (éteint par
+  défaut, `enedis=1`) : le réseau par bloc de 1 km autour d'elle et devant
+  elle (`/api/enedis-bloc`, relu chaque mois), dessiné comme dans la scène
+  (`commun/reseau-electrique.js`), halo réduit de moitié vu de la rue, sans
+  les câbles enterrés, sans usage au volant.
+
 - **Les modèles 3D du 3D Model Repository à la place des blocs des
   monuments** (29 novembre). OpenStreetMap relie un objet à un maillage de
   [3dmr.eu](https://3dmr.eu) par le tag `3dmr=<id>` : la tour Eiffel

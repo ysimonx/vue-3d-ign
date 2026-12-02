@@ -21,6 +21,7 @@ import { majCiel } from './soleil.js';
 import { partirSimu, simu, majSimu } from '../route/simulation.js';
 import { guidage, majGuidage, prochaineManoeuvre } from '../route/guidage.js';
 import { blocsBornes, majBornes, desencombrerBornes } from '../couches/bornes.js';
+import { majEnedis } from '../couches/enedis.js';
 import {
     sommeils, compterImage, etatDiagnostic, signaler, majSignalements,
 } from './signalements.js';
@@ -72,6 +73,7 @@ export function boucle(maintenant) {
     majCiel(maintenant);
     majBornes(maintenant);
     desencombrerBornes(maintenant);
+    majEnedis(maintenant);
     majSignalements(maintenant);
     majHud(maintenant);
     rendre();

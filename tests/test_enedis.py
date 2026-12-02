@@ -75,3 +75,124 @@ def test_une_lecture_incomplete_ou_en_echec_leve(monkeypatch):
     with pytest.raises(requests.RequestException, match="Enedis injoignable"):
         enedis.fetch_enedis(*BBOX)
     assert len(essais) == enedis.ESSAIS
+
+
+# --- Par bloc, pour la vue en voiture ------------------------------------------------------------
+
+def test_un_trace_appartient_au_bloc_de_son_premier_sommet():
+    from vue3d.carres import lambert93, wgs84
+    x, y = lambert93(5.6164, 43.4629)
+    bi, bj = int(x // enedis.BLOC_M), int(y // enedis.BLOC_M)
+    dans = list(wgs84((bi + 0.5) * enedis.BLOC_M, (bj + 0.5) * enedis.BLOC_M))
+    voisin = list(wgs84((bi + 1.5) * enedis.BLOC_M, (bj + 0.5) * enedis.BLOC_M))
+
+    def lire(w, s, e, n):
+        return {"lu_le": "2026-12-02", "fils": None, "jeux": {
+            "bt_aerien": [_ligne(dans, voisin), _ligne(voisin, dans)],
+            "bt_souterrain": [_ligne(dans, voisin)],
+            "postes": [_point(*dans), _point(*voisin)]}}
+
+    bloc = enedis.enedis_du_bloc(bi, bj, lire)
+    assert bloc["bloc"] == [bi, bj] and bloc["taille"] == enedis.BLOC_M and bloc["lu_le"] == "2026-12-02"
+    assert len(bloc["lignes"]["bt_aerien"]) == 1 and len(bloc["postes"]) == 1
+    # Pas de câbles enterrés dans la voiture.
+    assert set(bloc["lignes"]) == {"hta_aerien", "bt_aerien"}
+    from vue3d.bornes import BlocHorsEmprise
+    with pytest.raises(BlocHorsEmprise):
+        enedis.verifier_bloc(-50, 0)
+
+
+def test_la_voiture_ne_lit_pas_les_cables_enterres(monkeypatch):
+    lus = []
+    monkeypatch.setattr(enedis, "_jeu", lambda jeu, *bbox: lus.append(jeu) or [])
+    enedis.fetch_reseau(*BBOX)
+    assert lus == [enedis.JEUX[n] for n in ("hta_aerien", "bt_aerien", "poteaux", "postes")]
+
+
+def test_la_route_des_blocs_enedis(tmp_path):
+    import gzip
+    import json
+    from vue3d import app as module_app
+    from vue3d.carres import lambert93
+    x, y = lambert93(5.6164, 43.4629)
+    bi, bj = int(x // enedis.BLOC_M), int(y // enedis.BLOC_M)
+    lectures = []
+
+    def lire_reseau(w, s, e, n):
+        if s > 44:
+            raise requests.RequestException("open data d'Enedis injoignable")
+        lectures.append((w, s, e, n))
+        import datetime
+        milieu = [(w + e) / 2, (s + n) / 2]
+        return {"lu_le": datetime.date.today().isoformat(), "fils": None,
+                "jeux": {"postes": [_point(*milieu)]}}
+
+    client = module_app.creer_app(str(tmp_path), lire_reseau=lire_reseau).test_client()
+    r = client.get(f"/api/enedis-bloc?i={bi}&j={bj}")
+    assert r.status_code == 200 and r.headers["Cache-Control"] == "public, max-age=86400"
+    assert len(json.loads(gzip.decompress(r.data))["postes"]) == 1
+    assert client.get(f"/api/enedis-bloc?i={bi}&j={bj}").status_code == 200 and len(lectures) == 1
+    assert client.get("/api/enedis-bloc?i=-50&j=0").status_code == 422
+    assert client.get("/api/enedis-bloc?i=x").status_code == 400
+    nord = int(lambert93(5.6, 44.5)[1] // enedis.BLOC_M)
+    r = client.get(f"/api/enedis-bloc?i={bi}&j={nord}")
+    assert r.status_code == 503 and r.headers["Retry-After"] == "30"
+
+
+# --- Recalage sur le LiDAR HD ----------------------------------------------------------------------
+
+def test_une_portee_se_recale_sur_les_points_de_son_cable():
+    """Un tracé publié à 12 m du câble que voit le laser : ses supports le
+    rejoignent, et la hauteur d'attache suit celle des points."""
+    import numpy as np
+    # Le câble réel : y = 12 m, de x = 0 à 200 m, à 9 m du sol ; un point tous les 20 m.
+    fx = np.arange(10.0, 200.0, 20.0)
+    fy = np.full_like(fx, 12.0)
+    fh = np.full_like(fx, 9.0)
+    # Deux points égarés (un arbre, un oiseau), loin de la droite.
+    fx, fy, fh = np.append(fx, [50, 120]), np.append(fy, [-20, 30]), np.append(fh, [6, 15])
+    xs, ys, h, k = enedis.recaler_trace([0.0, 200.0], [0.0, 0.0], fx, fy, fh)
+    assert k == 1
+    assert ys == pytest.approx([12.0, 12.0], abs=0.05) and xs == pytest.approx([0.0, 200.0], abs=0.05)
+    assert h == [pytest.approx(9.0 + 2 / 3 * enedis.FLECHE_HTA * 200, abs=0.1)] * 2
+    # Trop peu de points : rien ne bouge.
+    xs, ys, h, k = enedis.recaler_trace([0.0, 200.0], [0.0, 0.0], fx[:3], fy[:3], fh[:3])
+    assert (xs, ys, h, k) == ([0.0, 200.0], [0.0, 0.0], [None, None], 0)
+
+
+def test_deux_portees_recalees_se_croisent_au_support():
+    import numpy as np
+    # Un angle : le câble va de (0, 5) à (100, 5), puis monte vers (100, 105).
+    a = np.arange(5.0, 100.0, 15.0)
+    fx = np.concatenate([a, np.full_like(a, 100.0)])
+    fy = np.concatenate([np.full_like(a, 5.0), a + 5.0])
+    fh = np.full_like(fx, 10.0)
+    xs, ys, _, k = enedis.recaler_trace([0.0, 98.0, 98.0], [0.0, 0.0, 100.0], fx, fy, fh)
+    assert k == 2 and (xs[1], ys[1]) == (pytest.approx(100.0, abs=0.05), pytest.approx(5.0, abs=0.05))
+
+
+def test_sans_lidar_rien_n_est_recale():
+    brut = {"jeux": {"hta_aerien": [_ligne([5.665, 43.525], [5.67, 43.525])]}, "fils": None}
+    c = enedis.enedis_pour_emprise(*BBOX, brut)
+    assert c["recalage"] is None and c["lignes"]["hta_aerien"] == [[[5.665, 43.525], [5.67, 43.525]]]
+
+
+def test_les_cables_du_nuage_passent_par_sa_couche():
+    """Les points de câble que garde la couche du nuage se relisent à
+    l'identique, au décimètre près, pour le recalage."""
+    import numpy as np
+    from vue3d import nuage
+    # Quatre points en l'air, et le sol de leur maille de 5 m ; un cinquième sans sol sous lui.
+    x = np.array([10.0, 30.0, 50.0, 70.0, 90.0, 11.0, 31.0, 51.0, 71.0])
+    y = np.array([5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 6.0, 6.0])
+    z = np.array([109.0, 109.5, 110.0, 101.0, 109.0, 100.0, 100.2, 100.1, 100.0])
+    classe = np.array([1, 1, 1, 1, 1, 2, 2, 2, 2], dtype=np.uint8)
+    fx, fy, fh = nuage.points_de_fil(x, y, z, classe)
+    # Le quatrième, à 1 m du sol, n'est pas un câble ; le cinquième n'a pas de sol.
+    assert fx.tolist() == [10.0, 30.0, 50.0] and fh.tolist() == pytest.approx([9.0, 9.3, 9.9])
+    couche = {"fils": {"x0": 0, "y0": 0, "n": 3, "x": nuage._b64(np.round(fx * 10).astype("<i4")),
+                       "y": nuage._b64(np.round(fy * 10).astype("<i4")),
+                       "h": nuage._b64(np.round(fh * 100).astype("<u2"))}}
+    clair = nuage.fils_en_clair(couche)
+    assert clair["x"] == [10.0, 30.0, 50.0] and clair["y"] == [5.0, 5.0, 5.0]
+    assert nuage.fils_en_clair(None) is None

@@ -12,6 +12,8 @@
                                    d'OpenStreetMap, rattachés à ses tronçons
     GET /api/bornes-bloc?i=…&j=…   les bornes de recharge d'un bloc de 4 km,
                                    relues chaque semaine
+    GET /api/enedis-bloc?i=…&j=…   le réseau Enedis d'un bloc de 1 km, relu
+                                   chaque mois
     POST /api/signalement          le bouton ⚠ : sa capture et l'état du sol,
                                    gardés pour l'analyse
 """
@@ -29,11 +31,12 @@ from .reponses import erreur, refus_intersite, servir_gzip
 
 
 def blueprint(carres, vegetations, vitesses, signalisation, quota_carres, blocs_bornes, quota_blocs,
-              signalements, quota_signalements):
+              blocs_enedis, quota_enedis, signalements, quota_signalements):
     """Les routes de la voiture. `carres`, `vegetations`, `vitesses`,
     `signalisation` : les stocks de ses carrés (vue3d/carres.py), comptés
     ensemble par `quota_carres` ; `blocs_bornes` et `quota_blocs` : les blocs de bornes
-    (vue3d/bornes.py) ; `signalements` et `quota_signalements` : le bouton ⚠
+    (vue3d/bornes.py) ; `blocs_enedis` et `quota_enedis` : ceux du réseau
+    Enedis (vue3d/enedis.py) ; `signalements` et `quota_signalements` : le bouton ⚠
     (vue3d/signalements.py). Un quota None ne limite rien."""
     bp = Blueprint("voiture", __name__)
 
@@ -125,6 +128,36 @@ def blueprint(carres, vegetations, vitesses, signalisation, quota_carres, blocs_
             return reponse, code
         reponse = servir_gzip(os.path.dirname(chemin), os.path.basename(chemin))
         # Relu chaque semaine sous la même adresse : un jour au navigateur.
+        reponse.headers["Cache-Control"] = "public, max-age=86400"
+        return reponse
+
+    @bp.get("/api/enedis-bloc")
+    def enedis_bloc():
+        """Le réseau Enedis d'un bloc de 1 km de la grille Lambert-93, pour la
+        vue en voiture (vue3d/enedis.py)."""
+        try:
+            bi, bj = int(request.args["i"]), int(request.args["j"])
+        except (KeyError, ValueError):
+            return erreur(400, "Paramètres i et j attendus : le bloc, en pas de 1 km Lambert-93.")
+        try:
+            blocs_enedis.verifier(bi, bj)
+            if quota_enedis and not blocs_enedis.a_jour(bi, bj):
+                attente = quota_enedis.attente(request.remote_addr, (bi, bj))
+                if attente:
+                    current_app.logger.warning("Quota de %d blocs Enedis par heure atteint pour %s",
+                                               quota_enedis.par_heure, request.remote_addr)
+                    reponse, code = erreur(429, "Trop de blocs du réseau Enedis neufs pour ce visiteur.")
+                    reponse.headers["Retry-After"] = str(attente)
+                    return reponse, code
+            chemin = blocs_enedis.obtenir(bi, bj)
+        except BlocHorsEmprise as exc:
+            return erreur(422, str(exc))
+        except requests.RequestException as exc:
+            current_app.logger.warning("Réseau Enedis du bloc %d, %d illisible : %s", bi, bj, exc)
+            reponse, code = erreur(503, f"L'open data d'Enedis n'a pas répondu ({exc}).")
+            reponse.headers["Retry-After"] = "30"
+            return reponse, code
+        reponse = servir_gzip(os.path.dirname(chemin), os.path.basename(chemin))
         reponse.headers["Cache-Control"] = "public, max-age=86400"
         return reponse
 

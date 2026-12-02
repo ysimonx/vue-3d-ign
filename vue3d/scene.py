@@ -77,7 +77,7 @@ from .constructions import (COUCHE_PONCTUELLES, COUCHE_RESERVOIRS,
 from .couches import (COUCHE_BATIMENTS, COUCHE_FORET, COUCHE_ROUTES,
                       COUCHE_VEGETATION, lire_couche)
 from .bornes import BORNES_VERSION, bornes_pour_emprise, fetch_bornes
-from .enedis import ENEDIS_VERSION, enedis_pour_emprise, fetch_enedis
+from .enedis import ENEDIS_VERSION, a_des_lignes_aeriennes_hta, enedis_pour_emprise, fetch_enedis
 from .dpe import DPE_VERSION, dpe_pour_emprise, fetch_dpe
 from .dvf import DVF_VERSION, dvf_pour_emprise, fetch_dvf
 from .eoliennes import EOLIENNES_VERSION, eoliennes_pour_emprise, fetch_eoliennes
@@ -90,7 +90,7 @@ from .mnh import dimensions_grille, fetch_mnh_grid, fetch_sol_grid
 from .monuments import attente_overpass, fetch_monuments, monuments_pour_emprise
 from .ortho import fetch_exg_grid, fetch_ortho_jpeg
 from .nuage import (NUAGE_COTE_MAX_M, NUAGE_PROCHE_COTE_M, NUAGE_PROCHE_ZONE_MIN_M, NUAGE_VERSION, attente_nuage,
-                    fetch_nuage, nuage_pour_emprise)
+                    fetch_nuage, fils_en_clair, nuage_pour_emprise)
 from .ouvrages import OUVRAGES_VERSION, fetch_ouvrages, ouvrages_pour_emprise
 from .panneaux import PANNEAUX_VERSION, panneaux_pour_emprise
 from .roofer import ROOFER_VERSION, RooferDesactive, RooferIndisponible, roofer_pour_emprise
@@ -1389,12 +1389,25 @@ class Cache:
         Jamais lue d'avance, datée, relue par « Reconstruire la scène »,
         comme les bornes ; elle ne lit rien de la scène (vue3d/enedis.py).
 
+        Les lignes moyenne tension aériennes sont recalées sur les câbles
+        que garde la couche du nuage, lue d'abord au besoin.
+
         Raises:
-            EnedisIndisponible si l'open data d'Enedis n'a pas répondu : rien
-            n'est écrit, la demande suivante réessaie.
+            EnedisIndisponible si l'open data d'Enedis, ou le nuage, n'a pas
+            répondu : rien n'est écrit, la demande suivante réessaie.
         """
+        def lire(*bbox):
+            # Les câbles du nuage de la scène, s'il en faut pour recaler une
+            # ligne moyenne tension aérienne : sa couche, déjà lue d'ordinaire.
+            brut = self.lire_enedis(*bbox)
+            if a_des_lignes_aeriennes_hta(brut, *bbox):
+                dossier = self.obtenir_nuage(lat, lon, construire=construire, zone=zone)
+                with gzip.open(os.path.join(dossier, NOM_NUAGE), "rt", encoding="utf-8") as f:
+                    brut["fils"] = fils_en_clair(json.load(f))
+            return brut
+
         return self._obtenir_couche(
-            NOM_ENEDIS, lat, lon, construire, self.lire_enedis,
+            NOM_ENEDIS, lat, lon, construire, lire,
             lambda message: EnedisIndisponible(f"réseau Enedis illisible : {message}"),
             lambda bbox, brut, scene: enedis_pour_emprise(*bbox, brut), zone=zone)
 

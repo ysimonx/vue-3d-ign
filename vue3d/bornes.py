@@ -248,12 +248,22 @@ class BlocsBornes:
     """Les blocs de bornes lus, sur disque : `dossier`/carres/bornes-v<n>/<bi>/<bj>.json.gz,
     écrits d'un coup, relus après BLOC_JOURS. `lire` : (ouest, sud, est,
     nord) -> réponse brute (fetch_bornes), injectable pour les tests ;
-    `aujourdhui` : la date du jour, de même."""
+    `aujourdhui` : la date du jour, de même.
 
-    def __init__(self, dossier, lire=fetch_bornes, aujourdhui=datetime.date.today):
-        self.dossier = os.path.join(dossier, "carres", f"bornes-v{BLOC_VERSION}")
+    Les blocs du réseau Enedis (vue3d/enedis.py) suivent la même mécanique :
+    `sous_dossier`, `du_bloc` ((bi, bj, lire) -> bloc), `verifier`, `jours`
+    et `libelle` la règlent."""
+
+    def __init__(self, dossier, lire=fetch_bornes, aujourdhui=datetime.date.today,
+                 sous_dossier=f"bornes-v{BLOC_VERSION}", du_bloc=None, verifier=None,
+                 jours=BLOC_JOURS, libelle="Bornes"):
+        self.dossier = os.path.join(dossier, "carres", sous_dossier)
         self.lire = lire
         self.aujourdhui = aujourdhui
+        self.du_bloc = du_bloc or bornes_du_bloc
+        self.verifier = verifier or verifier_bloc
+        self.jours = jours
+        self.libelle = libelle
         self._verrous = {}
         self._verrou = threading.Lock()
 
@@ -268,9 +278,9 @@ class BlocsBornes:
             return datetime.date.fromisoformat(json.load(f)["lu_le"])
 
     def a_jour(self, bi, bj):
-        """Vrai si le bloc est gardé et de moins de BLOC_JOURS : le servir ne lit rien."""
+        """Vrai si le bloc est gardé et de moins de `jours` : le servir ne lit rien."""
         lu_le = self._lu_le(self.chemin(bi, bj))
-        return lu_le is not None and (self.aujourdhui() - lu_le).days < BLOC_JOURS
+        return lu_le is not None and (self.aujourdhui() - lu_le).days < self.jours
 
     def obtenir(self, bi, bj):
         """Le chemin du bloc, lu ou relu au besoin ; deux demandes du même
@@ -281,7 +291,7 @@ class BlocsBornes:
             requests.RequestException si la base n'a pas répondu et qu'aucun
             bloc n'est gardé : rien n'est écrit.
         """
-        verifier_bloc(bi, bj)
+        self.verifier(bi, bj)
         chemin = self.chemin(bi, bj)
         with self._verrou:
             verrou = self._verrous.setdefault((bi, bj), threading.Lock())
@@ -289,11 +299,11 @@ class BlocsBornes:
             if self.a_jour(bi, bj):
                 return chemin
             try:
-                bloc = bornes_du_bloc(bi, bj, self.lire)
+                bloc = self.du_bloc(bi, bj, self.lire)
             except requests.RequestException as exc:
                 if os.path.exists(chemin):
-                    journal.warning("Bornes du bloc %d, %d non relues (%s) : celles du %s restent",
-                                    bi, bj, exc, self._lu_le(chemin))
+                    journal.warning("%s du bloc %d, %d non relues (%s) : celles du %s restent",
+                                    self.libelle, bi, bj, exc, self._lu_le(chemin))
                     return chemin
                 raise
             octets = gzip.compress(json.dumps(bloc, ensure_ascii=False, separators=(",", ":")).encode())
