@@ -165,6 +165,8 @@ messages de commit et dans les commentaires des modules.
   recalée, que le serveur en tire sans relire Enedis et qui est la même
   qu'avant. À Fruges, zone de 800 m, clic à l'ouverture : le réseau à
   l'écran deux minutes avant la fin du nuage, recalé une seconde après.
+  Le lien de « Partager » retient le réseau affiché (`couches=enedis`) :
+  celui qui l'ouvre le voit lu et dessiné de même.
 - **Un coupé à la place de la berline de la vue en voiture** (2 décembre).
   La maquette était un profil de côté extrudé sur la largeur, aux flancs
   plats, « vraiment moche, Lego ». Elle est maintenant un volume galbé fait

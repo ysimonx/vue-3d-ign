@@ -21,7 +21,8 @@ const COUCHES = {
     ouvrages: ['t-ouvrages', true],
     nuage: ['t-nuage', false], vehicules: ['t-vehicules', true], piscines: ['t-piscines', true],
     navires: ['t-navires', true], panneaux: ['t-panneaux', true], dpe: ['t-dpe', false], dvf: ['t-dvf', false],
-    bornes: ['t-bornes', false], radars: ['t-radars', false], solaire: ['t-solaire', false],
+    bornes: ['t-bornes', false], enedis: ['t-enedis', false], radars: ['t-radars', false],
+    solaire: ['t-solaire', false],
 };
 const RAD = Math.PI / 180;
 
