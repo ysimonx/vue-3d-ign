@@ -32,8 +32,8 @@ const FAMILLES = [
       dessiner: (groupe, donnees, place) => dessinerTransport(groupe, donnees.lignes, place, ALLURE) },
 ];
 const PARALLELE = 2;
-// Le halo de la scène, vu de la rue, est trop large : moitié moins.
-const ALLURE = { coeur: 4, halo: 5, echelleHalo: 0.5 };
+// Ni halo ni impulsions : vus de la rue, ils détournaient l'œil de la route.
+const ALLURE = { coeur: 4, sobre: true };
 // Un bloc dessiné sur un relief grossier est redessiné quand le fin arrive.
 const REDESSIN_MS = 3000;
 // Au-delà, le relief le plus fin n'est pas demandé pour un bloc : un niveau

@@ -92,6 +92,12 @@ function materiauCable(style, halo) {
 }
 const MATERIAUX = Object.fromEntries(Object.entries({ ...STYLES, rte: STYLE_RTE }).map(([cle, s]) =>
     [cle, { coeur: materiauCable(s, false), halo: materiauCable(s, true) }]));
+// L'allure `sobre` de la voiture : ni impulsion, ni halo, ni faisceau ; la
+// couleur du réseau, mate, éclairée comme la rue. Les lumières qui courent
+// sur les câbles détournaient l'œil de la route (Yannick, 3 décembre 2026).
+const SOBRES = Object.fromEntries(Object.entries({ ...STYLES, rte: STYLE_RTE }).map(([cle, s]) =>
+    [cle, new THREE.MeshLambertMaterial({ color: s.couleur })]));
+const MAT_TETE_SOBRE = new THREE.MeshLambertMaterial({ color: 0xd8d2c0 });
 
 const MAT_POTEAU = new THREE.MeshStandardMaterial({ color: 0x5b4a3a, roughness: 0.85 });
 const MAT_POTEAU_HTA = new THREE.MeshStandardMaterial({ color: 0x8a8f96, roughness: 0.6, metalness: 0.3 });
@@ -260,7 +266,8 @@ export function viderReseau(groupe) {
  * Le réseau `reseau` ({ lignes, poteaux, postes, recalage? }) dessiné dans
  * `groupe`, vidé d'abord. Rend les maillages qui portent une infobulle
  * (`userData.infobulle`). `allure` : faces des tubes, cœur et halo, et
- * échelle du halo ; la voiture, vue de la rue, met moins des deux.
+ * échelle du halo ; la voiture, vue de la rue, met moins des deux, et
+ * `sobre` : ni lumière, ni animation.
  */
 export function dessinerReseau(groupe, reseau, place, allure = { coeur: 6, halo: 8, echelleHalo: 1 }) {
     viderReseau(groupe);
@@ -280,17 +287,22 @@ export function dessinerReseau(groupe, reseau, place, allure = { coeur: 6, halo:
             : cablesAeriens(traces, cle.startsWith('hta'), place, poteauDe, porteurs,
                             cle === 'hta_aerien' && recalage ? recalage.hauteurs : null);
         if (!cables.length) continue;
-        const coeur = new THREE.Mesh(tubes(cables, style.rayon, allure.coeur), MATERIAUX[cle].coeur);
-        const halo = new THREE.Mesh(tubes(cables, style.halo * allure.echelleHalo, allure.halo), MATERIAUX[cle].halo);
-        coeur.userData.aJeter = halo.userData.aJeter = true;
-        halo.renderOrder = 2;
+        const coeur = new THREE.Mesh(tubes(cables, style.rayon, allure.coeur),
+                                     allure.sobre ? SOBRES[cle] : MATERIAUX[cle].coeur);
+        coeur.userData.aJeter = true;
+        groupe.add(coeur);
+        if (!allure.sobre) {
+            const halo = new THREE.Mesh(tubes(cables, style.halo * allure.echelleHalo, allure.halo), MATERIAUX[cle].halo);
+            halo.userData.aJeter = true;
+            halo.renderOrder = 2;
+            groupe.add(halo);
+        }
         const recale = cle === 'hta_aerien' && recalage && recalage.recalees
             ? `<br><i>${recalage.recalees} portée${recalage.recalees > 1 ? 's' : ''} sur ${recalage.portees} recalée`
               + `${recalage.recalees > 1 ? 's' : ''} sur les câbles vus par le LiDAR HD</i>` : '';
         coeur.userData.infobulle = `<b>${style.nom}</b><br>Réseau Enedis, tracé indicatif`
             + (souterrain ? '<br><i>enterré : dessiné au ras du sol</i>'
                 : recale || '<br><i>hauteur conventionnelle : Enedis ne la publie pas</i>');
-        groupe.add(coeur, halo);
         cibles.push(coeur);
     }
     // Les poteaux : ceux qui portent une ligne HTA prennent sa hauteur ; les
@@ -301,7 +313,7 @@ export function dessinerReseau(groupe, reseau, place, allure = { coeur: 6, halo:
             .filter(p => p.hta === hta && (p.sol = place.sol(p.x, p.y)) != null);
         if (!liste.length) continue;
         const futs = new THREE.InstancedMesh(GEO_POTEAU[hta], hta ? MAT_POTEAU_HTA : MAT_POTEAU, liste.length);
-        const tetes = new THREE.InstancedMesh(GEO_TETE[hta], MAT_TETE, liste.length);
+        const tetes = new THREE.InstancedMesh(GEO_TETE[hta], allure.sobre ? MAT_TETE_SOBRE : MAT_TETE, liste.length);
         liste.forEach((p, i) => {
             m.makeTranslation(p.x, p.sol - 0.3, -p.y);
             futs.setMatrixAt(i, m);
@@ -322,19 +334,19 @@ export function dessinerReseau(groupe, reseau, place, allure = { coeur: 6, halo:
     }).filter(p => p.sol != null);
     if (postes.length) {
         const cabines = new THREE.InstancedMesh(GEO_CABINE, MAT_POSTE, postes.length);
-        const faisceaux = new THREE.InstancedMesh(GEO_FAISCEAU, MAT_FAISCEAU, postes.length);
-        postes.forEach((p, i) => {
-            m.makeTranslation(p.x, p.sol - 0.2, -p.y);
-            cabines.setMatrixAt(i, m);
-            faisceaux.setMatrixAt(i, m);
-        });
+        postes.forEach((p, i) => cabines.setMatrixAt(i, m.makeTranslation(p.x, p.sol - 0.2, -p.y)));
         cabines.computeBoundingSphere();
-        faisceaux.computeBoundingSphere();
         cabines.castShadow = true;
-        faisceaux.renderOrder = 3;
+        if (!allure.sobre) {
+            const faisceaux = new THREE.InstancedMesh(GEO_FAISCEAU, MAT_FAISCEAU, postes.length);
+            postes.forEach((p, i) => faisceaux.setMatrixAt(i, m.makeTranslation(p.x, p.sol - 0.2, -p.y)));
+            faisceaux.computeBoundingSphere();
+            faisceaux.renderOrder = 3;
+            groupe.add(faisceaux);
+        }
         cabines.userData.infobulle = '<b>Poste de transformation HTA/BT</b><br>Réseau Enedis'
             + '<br><i>abaisse la moyenne tension (20 000 V) en basse tension (400 V)</i>';
-        groupe.add(cabines, faisceaux);
+        groupe.add(cabines);
         cibles.push(cabines);
     }
     // L'horloge des impulsions avance à chaque image où l'un d'eux est rendu.
@@ -404,11 +416,16 @@ export function dessinerTransport(groupe, lignes, place, allure = { coeur: 6, ha
         }
     }
     if (cables.length) {
-        const coeur = new THREE.Mesh(tubes(cables, STYLE_RTE.rayon, allure.coeur), MATERIAUX.rte.coeur);
-        const halo = new THREE.Mesh(tubes(cables, STYLE_RTE.halo * allure.echelleHalo, allure.halo), MATERIAUX.rte.halo);
-        coeur.userData.aJeter = halo.userData.aJeter = true;
-        halo.renderOrder = 2;
-        groupe.add(coeur, halo);
+        const coeur = new THREE.Mesh(tubes(cables, STYLE_RTE.rayon, allure.coeur),
+                                     allure.sobre ? SOBRES.rte : MATERIAUX.rte.coeur);
+        coeur.userData.aJeter = true;
+        groupe.add(coeur);
+        if (!allure.sobre) {
+            const halo = new THREE.Mesh(tubes(cables, STYLE_RTE.halo * allure.echelleHalo, allure.halo), MATERIAUX.rte.halo);
+            halo.userData.aJeter = true;
+            halo.renderOrder = 2;
+            groupe.add(halo);
+        }
     }
     if (pylones.length) {
         const futs = new THREE.InstancedMesh(GEO_FUT, MAT_PYLONE, pylones.length);

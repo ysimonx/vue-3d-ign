@@ -159,6 +159,13 @@ messages de commit et dans les commentaires des modules.
 
 ### Changé
 
+- **Le réseau électrique ne brille plus dans la voiture** (3 décembre).
+  Halo, impulsions qui courent sur les câbles et faisceaux au-dessus des
+  postes détournaient l'œil de la route : la vue en voiture dessine les
+  lignes Enedis et RTE dans leur couleur, mates, éclairées comme la rue
+  (`allure.sobre`, commun/reseau-electrique.js). La page de la scène garde
+  son rendu lumineux.
+
 - **Le réseau Enedis s'affiche sans attendre le nuage LiDAR HD** (3
   décembre). Le clic montre d'abord le réseau tel qu'Enedis le publie
   (`/api/enedis?recalage=0`, couche à part), puis, le nuage lu, la couche
