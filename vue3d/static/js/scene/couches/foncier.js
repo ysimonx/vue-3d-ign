@@ -201,7 +201,7 @@ export function ficheDpe(ud) {
 
 /** Indicateur de lecture ; un échec reste affiché quelques secondes. */
 let effacerEtatFoncier = null;
-function etatFoncier(texte, enCours = false) {
+export function etatFoncier(texte, enCours = false) {
     clearTimeout(effacerEtatFoncier);
     etatCouche('etat-foncier', texte, enCours);
     if (texte && !enCours) effacerEtatFoncier = setTimeout(() => etatCouche('etat-foncier', null), 8000);

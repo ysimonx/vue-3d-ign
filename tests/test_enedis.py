@@ -43,25 +43,25 @@ class _Reponse:
         return self._json
 
 
-def test_la_lecture_suit_les_pages_de_chaque_jeu(monkeypatch):
+def test_la_lecture_rend_les_six_jeux(monkeypatch):
+    """Les six jeux, lus ensemble ; la suite des pages est dans
+    test_un_jeu_de_plus_d_une_page_se_lit_en_entier."""
     demandes = []
 
     def get(url, params=None, **_):
         demandes.append((url, params))
-        if url == "SUITE":
-            return _Reponse({"total": 2, "features": [_point(5.67, 43.52)]})
         if enedis.JEUX["poteaux"] in url:
-            return _Reponse({"total": 2, "features": [_point(5.66, 43.52)], "next": "SUITE"})
+            return _Reponse({"total": 2, "features": [_point(5.66, 43.52), _point(5.67, 43.52)]})
         return _Reponse({"total": 0, "features": []})
 
     monkeypatch.setattr(requests, "get", get)
     brut = enedis.fetch_enedis(*BBOX)
     assert set(brut["jeux"]) == set(enedis.JEUX) and len(brut["lu_le"]) == 10
     assert len(brut["jeux"]["poteaux"]) == 2 and brut["jeux"]["postes"] == []
-    url, params = demandes[0]
-    assert url.endswith(f"/datasets/{enedis.JEUX['hta_aerien']}/lines")
-    assert params == {"bbox": ",".join(map(str, BBOX)), "size": enedis.PAGE, "format": "geojson"}
-    assert ("SUITE", None) in demandes
+    assert len(demandes) == len(enedis.JEUX)
+    (params,) = [p for u, p in demandes if u.endswith(f"/datasets/{enedis.JEUX['hta_aerien']}/lines")]
+    assert params == {"bbox": ",".join(map(str, BBOX)), "size": enedis.PAGE, "format": "geojson",
+                      "sort": enedis.TRI}
 
 
 def test_une_lecture_incomplete_ou_en_echec_leve(monkeypatch):
@@ -74,7 +74,11 @@ def test_une_lecture_incomplete_ou_en_echec_leve(monkeypatch):
     monkeypatch.setattr(requests, "get", lambda url, **_: essais.append(url) or _Reponse({}, 502))
     with pytest.raises(requests.RequestException, match="Enedis injoignable"):
         enedis.fetch_enedis(*BBOX)
-    assert len(essais) == enedis.ESSAIS
+    # Chaque jeu essaie ESSAIS fois au plus ; au premier en échec, ceux qui
+    # n'ont pas commencé ne partent plus.
+    import collections
+    par_jeu = collections.Counter(essais)
+    assert max(par_jeu.values()) == enedis.ESSAIS and set(par_jeu.values()) <= {enedis.ESSAIS}
 
 
 # --- Par bloc, pour la vue en voiture ------------------------------------------------------------
@@ -106,7 +110,7 @@ def test_la_voiture_ne_lit_pas_les_cables_enterres(monkeypatch):
     lus = []
     monkeypatch.setattr(enedis, "_jeu", lambda jeu, *bbox: lus.append(jeu) or [])
     enedis.fetch_reseau(*BBOX)
-    assert lus == [enedis.JEUX[n] for n in ("hta_aerien", "bt_aerien", "poteaux", "postes")]
+    assert sorted(lus) == sorted(enedis.JEUX[n] for n in ("hta_aerien", "bt_aerien", "poteaux", "postes"))
 
 
 def test_la_route_des_blocs_enedis(tmp_path):
@@ -223,3 +227,30 @@ def test_le_reseau_de_la_scene_couvre_deux_fois_le_cote_de_la_zone(tmp_path):
         lire_enedis=lire_enedis).test_client()
     assert client.get("/api/enedis?lat=45&lon=5&zone=1000").status_code == 200
     assert lues == [pytest.approx(emprise_enedis(45.0, 5.0, zone=1000))]
+
+
+def test_un_jeu_de_plus_d_une_page_se_lit_en_entier(monkeypatch):
+    """En GeoJSON, data-fair ne donne pas de lien `next` : la page suivante
+    se demande par `after`, les clés de tri du dernier objet lu."""
+    objets = [{"type": "Feature", "id": str(k), "properties": {"_i": k, "_rand": 1000 - k},
+               "geometry": {"type": "Point", "coordinates": [2.29, 48.87]}} for k in range(2 * enedis.PAGE + 97)]
+    demandes = []
+
+    def lire(url, params=None):
+        demandes.append(params)
+        assert "next" not in params and params["sort"] == enedis.TRI
+        debut = 0
+        if "after" in params:
+            i, r = (int(v) for v in params["after"].split(","))
+            debut = next(k for k, o in enumerate(objets) if o["properties"] == {"_i": i, "_rand": r}) + 1
+        return {"type": "FeatureCollection", "total": len(objets),
+                "features": objets[debut:debut + params["size"]]}
+
+    monkeypatch.setattr(enedis, "_lire", lire)
+    lus = enedis._jeu("jeu", *BBOX)
+    assert [o["id"] for o in lus] == [o["id"] for o in objets] and len(demandes) == 3
+    # Une page qui manque : le jeu n'est pas lu en entier, rien n'est gardé.
+    monkeypatch.setattr(enedis, "_lire", lambda url, params=None: {"total": 1500, "features": objets[:enedis.PAGE]}
+                        if "after" not in params else {"total": 1500, "features": []})
+    with pytest.raises(requests.RequestException, match="1000 objets lus sur 1500"):
+        enedis._jeu("jeu", *BBOX)

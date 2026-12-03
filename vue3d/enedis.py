@@ -38,6 +38,7 @@ entière ou pas du tout : une page en échec, ou des pages qui ne comptent pas
 autant d'objets que l'API en annonce, lèvent, et rien n'est écrit.
 """
 
+import concurrent.futures
 import datetime
 import logging
 import math
@@ -71,6 +72,9 @@ POINTS = ("poteaux", "postes")
 # 2 000 passe (essayé le 2 décembre 2026) ; 1 000 laisse de la marge, et le
 # Quartier latin (1 506 tronçons souterrains au km²) tient en deux pages.
 PAGE = 1000
+# Tri des pages, celui que data-fair applique sans qu'on le demande : son
+# `after` en reprend les clés.
+TRI = "_i,_rand"
 ESSAIS = 3
 ATTENTE_S = 3
 TIMEOUT_S = 60
@@ -118,17 +122,42 @@ def _lire(url, params=None):
 
 
 def _jeu(jeu, west, south, east, north):
-    """Toutes les entités GeoJSON d'un jeu dans l'emprise, page après page."""
-    page = _lire(API.format(jeu=jeu), {"bbox": f"{west},{south},{east},{north}",
-                                       "size": PAGE, "format": "geojson"})
+    """Toutes les entités GeoJSON d'un jeu dans l'emprise, page après page.
+
+    En GeoJSON, data-fair donne le total mais pas de lien `next` (son format
+    JSON l'a) : la page suivante se demande avec `after`, les clés de tri du
+    dernier objet lu. Avant, seule la première page était lue, et une emprise
+    de plus de PAGE tronçons échouait : 1 000 lus sur 1 097 annoncés en ville,
+    le 3 décembre 2026 ; 6 367 sur 6 367 autour de l'Étoile ainsi.
+    """
+    parametres = {"bbox": f"{west},{south},{east},{north}", "size": PAGE, "format": "geojson",
+                  "sort": TRI}
+    page = _lire(API.format(jeu=jeu), parametres)
     total = page.get("total")
     entites = list(page.get("features") or [])
-    while page.get("next") and page.get("features"):
-        page = _lire(page["next"])
-        entites += page.get("features") or []
+    dernieres = entites
+    while len(dernieres) == PAGE and (total is None or len(entites) < total):
+        cles = dernieres[-1].get("properties") or {}
+        page = _lire(API.format(jeu=jeu), parametres | {"after": ",".join(str(cles.get(c)) for c in TRI.split(","))})
+        dernieres = page.get("features") or []
+        entites += dernieres
     if total is not None and len(entites) != total:
         raise requests.RequestException(f"{len(entites)} objets lus sur {total} annoncés ({jeu})")
     return entites
+
+
+def _jeux(noms, west, south, east, north):
+    """Les jeux `noms` dans l'emprise, lus ensemble : leurs pages se suivent
+    (`after`), mais rien n'oblige les jeux à s'attendre. Autour de l'Étoile,
+    sur 2 km de côté, 14,1 s l'un après l'autre, dont 8,9 s pour les
+    10 173 tronçons basse tension souterrains (3 décembre 2026).
+
+    Raises:
+        requests.RequestException si un jeu n'a pas pu être lu en entier.
+    """
+    with concurrent.futures.ThreadPoolExecutor(len(noms)) as bassin:
+        lus = bassin.map(lambda nom: _jeu(JEUX[nom], west, south, east, north), noms)
+        return dict(zip(noms, lus))
 
 
 def fetch_enedis(west, south, east, north):
@@ -141,7 +170,7 @@ def fetch_enedis(west, south, east, north):
     Raises:
         requests.RequestException si un jeu n'a pas pu être lu en entier.
     """
-    return {"jeux": {nom: _jeu(jeu, west, south, east, north) for nom, jeu in JEUX.items()},
+    return {"jeux": _jeux(tuple(JEUX), west, south, east, north),
             "lu_le": datetime.date.today().isoformat(), "fils": None}
 
 
@@ -369,7 +398,7 @@ JEUX_VOITURE = ("hta_aerien", "bt_aerien", "poteaux", "postes")
 
 def fetch_reseau(west, south, east, north):
     """Les jeux d'Enedis de la voiture dans l'emprise : tout sauf les câbles enterrés."""
-    return {"jeux": {nom: _jeu(JEUX[nom], west, south, east, north) for nom in JEUX_VOITURE},
+    return {"jeux": _jeux(JEUX_VOITURE, west, south, east, north),
             "lu_le": datetime.date.today().isoformat(), "fils": None}
 
 

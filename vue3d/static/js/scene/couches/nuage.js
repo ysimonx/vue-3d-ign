@@ -37,6 +37,13 @@ export let ajouresNuage = new Set();
 // { lon, lat, h, classe, pos, attributs } pour reposer ; col, base (couleurs
 // d'origine) et couleurs pour les écarts aux toits (verifierToits).
 export let pointsNuage = null;
+// Tant que le nuage se lit, une promesse que sa fin (lu, absent ou abandonné)
+// tient : le réseau Enedis l'attend avant d'être demandé. Le serveur relit
+// la même zone pour recaler ses lignes (vue3d/scene.py, obtenir_enedis), et
+// les deux lectures ensemble ont valu un 429 de la Géoplateforme à Fruges,
+// zone de 1 000 m, le 3 décembre 2026.
+export let attenteNuage = null;
+let finirNuage = () => {};
 // (lon, lat) -> vrai pour un point à ne pas dessiner : sous un modèle 3D
 // (couches/modeles3d), qui montre l'ouvrage. null : tous.
 let pointMasque = null;
@@ -195,6 +202,7 @@ function placerNuage() {
  * alors pas `proche`, et il n'y a rien de plus à demander.
  */
 export async function chargerNuage(essai = 1, proche = true) {
+    if (!attenteNuage) attenteNuage = new Promise(r => { finirNuage = r; });
     const quoi = proche ? 'Nuage LiDAR HD' : 'Nuage LiDAR HD, reste de la zone';
     const retard = setTimeout(
         () => etatCouche('etat-nuage', proche ? 'Nuage LiDAR HD : lecture des dalles…'
@@ -209,13 +217,15 @@ export async function chargerNuage(essai = 1, proche = true) {
         // outils/demo-video.mjs attend qu'aucune couche ne soit en cours.
         etatCouche('etat-nuage', nuage && nuage.proche
             ? 'Nuage LiDAR HD : lecture du reste de la zone…' : null, true);
-        if (!nuage) return;                   // hors couverture LiDAR HD
+        if (!nuage) { finirNuage(); return; } // hors couverture LiDAR HD
         afficherNuage(nuage);
         if (nuage.proche) chargerNuage(1, false);
+        else finirNuage();
     } catch (e) {
         clearTimeout(retard);
         if (essai >= ESSAIS_MONUMENTS) {
             etatCouche('etat-nuage', `${quoi} indisponible : recharger la page pour réessayer.`);
+            finirNuage();
             return;
         }
         etatCouche('etat-nuage', `${quoi} indisponible : nouvel essai dans ${ATTENTE_MONUMENTS_S} s.`, true);

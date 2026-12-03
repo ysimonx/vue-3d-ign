@@ -12,7 +12,8 @@ import { scene } from '../socle/rendu.js';
 import { ajouterCiblesSurvol, majCiblesSurvol } from '../interface/survol.js';
 import { citerSource, majCredits } from '../interface/credits.js';
 import { poserSurLeRelief } from '../terrain/relief.js';
-import { dateLongue, lireALaDemande } from './foncier.js';
+import { dateLongue, etatFoncier, lireALaDemande } from './foncier.js';
+import { attenteNuage } from './nuage.js';
 
 let RESEAU = null;               // { lu_le, lignes, poteaux, postes, nombres, recalage }
 let enedisActif = false;
@@ -96,6 +97,13 @@ document.getElementById('t-enedis').addEventListener('click', async e => {
     if (!RESEAU) {
         if (bouton.dataset.lecture) return;
         bouton.dataset.lecture = '1';
+        // Le serveur recale les lignes sur le nuage de la zone : pas de
+        // seconde lecture du nuage pendant celle de la page. Trois minutes au
+        // plus : la zone entière se lit en 30 à 70 s.
+        if (attenteNuage) {
+            etatFoncier('Données Enedis : en attente du nuage LiDAR HD, lu en ce moment…', true);
+            await Promise.race([attenteNuage, new Promise(r => setTimeout(r, 180000))]);
+        }
         const couche = await lireALaDemande('Données Enedis', 'de l\'open data d\'Enedis', URL_ENEDIS);
         delete bouton.dataset.lecture;
         if (!couche) return;

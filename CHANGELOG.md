@@ -207,6 +207,20 @@ messages de commit et dans les commentaires des modules.
   boutons − et + règlent toujours le recul, désormais jusqu'à 10 m (15 m
   avant).
 
+### Corrigé
+
+- **« Données Enedis indisponibles » en ville** (3 décembre). Le réseau
+  d'Enedis ne se lisait que sur sa première page de 1 000 objets : en
+  GeoJSON, l'API data-fair d'Enedis donne le total mais pas de lien vers la
+  suite, et toute emprise plus dense échouait (« 1000 objets lus sur 1097
+  annoncés »), d'autant plus souvent depuis qu'elle couvre deux fois la zone.
+  Les pages se suivent maintenant par les clés de tri du dernier objet lu
+  (l'Étoile, zone de 1 000 m : 4 527 câbles moyenne tension et 7 099 basse
+  tension souterrains), et les six jeux se lisent ensemble (14,1 s l'un après
+  l'autre, 6,7 s ainsi). Le clic attend aussi la fin de la lecture du nuage
+  LiDAR HD, que le serveur relit pour recaler les lignes : les deux lectures
+  ensemble valaient un refus 429 de la Géoplateforme.
+
 ## Scène v15 — 15 octobre 2026
 
 ### Ajouté
