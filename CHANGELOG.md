@@ -15,6 +15,16 @@ messages de commit et dans les commentaires des modules.
 
 ### Ajouté
 
+- **Les radars fixes dans la page de la scène** (3 décembre), au bouton
+  « Radars fixes » : la liste du ministère de l'Intérieur publiée sur
+  data.gouv.fr (Licence Ouverte 2.0, décembre 2025 : 3 206 radars en
+  métropole), gardée par le service dans `cache/radars/` et relue chaque
+  mois (vue3d/radars.py, /api/radars). Un poteau et une pastille de taille
+  constante : la vitesse contrôlée, « FEU » ou « PN » ; au survol, le type,
+  la vitesse, la mise en service. 232 positions publiées à trois décimales
+  (± 56 m) ont leur incertitude en disque au sol ; les 19 à 560 m près ou
+  pire ne sont pas posées. Ni route ni sens dans la liste. Jamais dans la
+  vue en voiture : un avertisseur de radars y serait interdit (R413-15).
 - **Le réseau électrique d'Enedis, en lumière** (2 décembre). Le bouton
   « Réseau Enedis » lit l'open data d'Enedis autour du point
   (`/api/enedis`, `vue3d/enedis.py`, au clic seulement et daté, comme les

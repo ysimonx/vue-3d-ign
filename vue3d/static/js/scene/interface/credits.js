@@ -69,6 +69,10 @@ export function majCredits() {
         html += ' · Réseau électrique © <a href="https://opendata.enedis.fr/"'
             + ' target="_blank" rel="noopener">Enedis</a> (Licence Ouverte 2.0 ; poteaux ODbL)';
     }
+    if (cite('radars')) {
+        html += ' · Radars : <a href="https://www.data.gouv.fr/fr/datasets/liste-des-radars-fixes-en-france/"'
+            + ' target="_blank" rel="noopener">ministère de l\'Intérieur</a> (data.gouv.fr)';
+    }
     if (cite('solaire')) {
         html += ' · Ensoleillement : <a href="https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis_fr"'
             + ' target="_blank" rel="noopener">PVGIS</a> © Union européenne';

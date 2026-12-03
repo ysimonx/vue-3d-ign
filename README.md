@@ -441,8 +441,21 @@ installer.
   [Base nationale des IRVE](https://www.data.gouv.fr/fr/datasets/5448d3e0c751df01f85d0572/),
   consolidée chaque jour par data.gouv.fr, lue sur l'emprise par son API
   tabulaire.
+- **Radars fixes** pose les radars automatiques fixes de l'emprise, un
+  poteau surmonté d'une pastille : la vitesse contrôlée en panneau rond,
+  « FEU » pour un radar de feu rouge, « PN » pour un passage à niveau. Le
+  survol dit son type (fixe, discriminant, tourelle, urbain, vitesse
+  moyenne), sa vitesse, sa date de mise en service ; une position publiée à
+  trois décimales seulement (± 56 m, un radar sur quatorze) a son
+  incertitude en disque rouge au sol, et les 19 à 560 m près ou pire ne
+  sont pas posés. La liste ne dit ni la route ni le sens. Source : la
+  [liste des radars fixes](https://www.data.gouv.fr/fr/datasets/liste-des-radars-fixes-en-france/)
+  du ministère de l'Intérieur, mise à jour une fois l'an, gardée par le
+  service et relue chaque mois. **Jamais dans la vue en voiture** : y
+  signaler un radar en ferait un avertisseur, interdit par l'article
+  R413-15 du code de la route.
 
-Les trois sont datés (« lus le … ») et gardés en cache avec la scène ;
+Les DPE, les ventes et les bornes sont datés (« lus le … ») et gardés en cache avec la scène ;
 « Reconstruire la scène » les relit. Une seconde ou deux à la première
 lecture, en zone de 356 m. Les conditions de réutilisation de DVF
 interdisent de réidentifier les personnes et de laisser les moteurs de
@@ -781,7 +794,8 @@ personne.
 Au clic seulement, hors IGN aussi : les DPE de l'API de l'ADEME
 (`data.ademe.fr`, jeux `dpe03existant` et `dpe02neuf`), les fichiers DVF
 géolocalisées d'Etalab (`files.data.gouv.fr/geo-dvf`) et la Base nationale
-des IRVE (`tabular-api.data.gouv.fr`), sous Licence Ouverte 2.0, sans clé ;
+des IRVE (`tabular-api.data.gouv.fr`) et la liste des radars fixes du
+ministère de l'Intérieur (`www.data.gouv.fr`), sous Licence Ouverte 2.0, sans clé ;
 l'année type de PVGIS (`re.jrc.ec.europa.eu`, © Union européenne,
 réutilisation autorisée, source citée), sans clé elle aussi.
 Le lien « Y aller » d'un bâtiment ou d'une station ouvre l'itinéraire dans
@@ -1018,6 +1032,7 @@ principales :
 | `GET /api/dpe?lat=…&lon=…` | Les DPE de l'ADEME réunis par bâtiment (`batiments`, par `cleabs`) et, sans bâtiment, par adresse (`adresses`), en JSON gzippé, datés (`lu_le`) ; demandés au clic seulement |
 | `GET /api/dvf?lat=…&lon=…` | Les ventes DVF des parcelles de l'emprise (`parcelles`, `ventes`, `resume`), en JSON gzippé, datées ; `absent` nomme les départements sans DVF (Alsace-Moselle) ; au clic seulement |
 | `GET /api/bornes?lat=…&lon=…` | Les bornes de recharge de l'emprise, réunies par station (`stations` : opérateur, points de charge, puissances, prises, accès), en JSON gzippé, datées ; au clic seulement |
+| `GET /api/radars?lat=…&lon=…` | Les radars fixes de l'emprise (`radars` : numéro, type, vitesse contrôlée, mise en service, précision de la position), en JSON, avec la date de la liste ; au clic seulement, jamais pour la vue en voiture |
 | `GET /api/solaire?lat=…&lon=…` | L'année type du rayonnement au point (PVGIS) : direct normal, diffus et global horizontaux de ses 8 760 heures (`direct_normal`, `diffus_horizontal`, `global_horizontal`, W/m²), l'année de chaque mois et le décalage des mesures sur l'heure, en JSON gzippé, datée ; au clic seulement, la page en calcule l'ensoleillement des toits |
 | `GET /api/carre?i=…&j=…` | Un carré de 500 m de la grille Lambert-93 (`i = x // 500`, `j = y // 500`) pour la vue en voiture : bâtiments et routes carrossables BD TOPO, en JSON gzippé, coordonnées en décimètres depuis son coin sud-ouest. Lu à la première demande (0,1 à 0,3 s), gardé ensuite ; 422 hors de France métropolitaine |
 | `GET /api/vegetation?i=…&j=…` | Les arbres du même carré, découpés comme ceux de la scène (MNH à 0,5 m, orthophoto, BD TOPO, BD Forêt) : `[x, y, h, r, port]` en décimètres depuis son coin sud-ouest, `ports` nommant les indices ; `couvert` faux sans MNH. 1 à 5 s à la première demande |

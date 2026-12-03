@@ -105,6 +105,7 @@
                 <button class="toggle" id="t-dvf" title="Ventes immobilières des cinq dernières années (DVF) autour du point : lues au premier clic">Ventes DVF</button>
                 <button class="toggle" id="t-bornes" title="Bornes de recharge pour véhicules électriques (base nationale IRVE, data.gouv.fr) autour du point : lues au premier clic">Bornes de recharge</button>
                 <button class="toggle" id="t-enedis" title="Réseau de distribution d'électricité d'Enedis autour du point (open data) : lignes aériennes et souterraines, poteaux, postes ; lu au premier clic">Réseau Enedis</button>
+                <button class="toggle" id="t-radars" title="Radars fixes du ministère de l'Intérieur (data.gouv.fr) autour du point : vitesse contrôlée, feux rouges, passages à niveau ; lus au premier clic">Radars fixes</button>
                 <button class="toggle" id="t-solaire" title="Le soleil reçu par chaque toit sur une année type (PVGIS), avec l'ombre des bâtiments, des arbres et du relief : calculé au premier clic">Ensoleillement</button>
             </div>
             <div class="row">
@@ -203,6 +204,12 @@
             <h2>Bornes de recharge (IRVE)</h2>
             <div id="bornes-resume"></div>
             <div class="note" id="bornes-note"></div>
+        </div>
+
+        <div class="section" id="sec-radars" hidden>
+            <h2>Radars fixes</h2>
+            <div id="radars-resume"></div>
+            <div class="note" id="radars-note"></div>
         </div>
 
         <div class="section" id="sec-enedis" hidden>

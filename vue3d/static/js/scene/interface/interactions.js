@@ -8,6 +8,7 @@ import { enMetres } from '../couches/constructions.js';
 import { GABARITS_VEHICULE, GABARITS_NAVIRE } from '../couches/detections.js';
 import { ligneDpe } from '../couches/foncier.js';
 import { infobulleBorne } from '../couches/bornes.js';
+import { infobulleRadar } from '../couches/radars.js';
 import { ligneSolaire } from '../couches/solaire.js';
 import { portDe, formeDe } from '../vegetation/formes.js';
 import { elementSousFace } from '../vegetation/couche.js';
@@ -93,6 +94,8 @@ export function objetSous(touche) {
     if (b) {
         return { html: infobulleBorne(b), centre: [b.lon, b.lat], quoi: 'sur cette station', yAller: true };
     }
+    const r = ud.radar || (ud.radars && touche.instanceId != null ? ud.radars[touche.instanceId] : null);
+    if (r) return { html: infobulleRadar(r), centre: [r.lon, r.lat], quoi: 'sur ce radar' };
     return null;
 }
 

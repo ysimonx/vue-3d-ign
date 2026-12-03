@@ -124,11 +124,12 @@ await page.evaluate(() => { const h = document.getElementById('heure'); h.value 
 console.log('soleil au 21 décembre, 13 h :', await page.$eval('#s-date', e => e.textContent), '·', await page.$eval('#s-hauteur', e => e.textContent));
 await new Promise(r => setTimeout(r, 800));
 await page.screenshot({ path: sortie });
-// DPE, ventes DVF et bornes de recharge : lus seulement au clic (ADEME,
-// cadastre et fichiers DVF, data.gouv.fr), leur section du panneau s'ouvre ;
+// DPE, ventes DVF, bornes de recharge et radars : lus seulement au clic
+// (ADEME, cadastre et fichiers DVF, data.gouv.fr), leur section du panneau s'ouvre ;
 // la fiche du bâtiment visé dit ses DPE, ou qu'il n'en a pas.
 for (const [bouton, section, resume] of [['#t-dpe', '#sec-dpe', '#dpe-resume'], ['#t-dvf', '#sec-dvf', '#dvf-resume'],
-                                         ['#t-bornes', '#sec-bornes', '#bornes-resume']]) {
+                                         ['#t-bornes', '#sec-bornes', '#bornes-resume'],
+                                         ['#t-radars', '#sec-radars', '#radars-resume']]) {
   try {
     await page.click(bouton);
     await page.waitForFunction(s => !document.querySelector(s).hidden, { timeout: 90000 }, section);

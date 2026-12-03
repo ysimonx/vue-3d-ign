@@ -21,6 +21,7 @@
     GET /api/dvf?lat=…&lon=…         les ventes DVF des parcelles, de même
     GET /api/bornes?lat=…&lon=…      les bornes de recharge (IRVE, data.gouv.fr), de même
     GET /api/enedis?lat=…&lon=…      le réseau de distribution d'Enedis (open data), de même
+    GET /api/radars?lat=…&lon=…      les radars fixes (ministère de l'Intérieur, data.gouv.fr), de même
     GET /api/solaire?lat=…&lon=…     l'année type du rayonnement (PVGIS), de même
     GET /api/avancement?lat=…&lon=…  l'étape de la construction en cours
     POST /api/reconstruire?lat=…&lon=…   la scène et ses couches mises de côté,
@@ -34,12 +35,14 @@ elle, l'emprise par défaut d'environ 356 m.
 """
 
 import math
+import os
 import secrets
 
 from flask import Blueprint, current_app, jsonify, request, send_from_directory
 
 from ..avis import AVIS_OCTETS_MAX, AvisComplets, AvisInvalide
 from ..modeles3d import FICHIER_MODELE, ModelesIndisponibles, modeles_pour_emprise
+from ..radars import ListeRadars, RadarsIndisponibles
 from ..scene import (NOM_BORNES, NOM_DPE, NOM_DVF, NOM_ENEDIS, NOM_EOLIENNES, NOM_MONUMENTS, NOM_NUAGE,
                      NOM_NUAGE_PROCHE, NOM_ORTHO, NOM_OUVRAGES, NOM_PANNEAUX, NOM_ROOFER, NOM_SCENE, NOM_SOLAIRE,
                      BornesIndisponibles, DpeIndisponibles, DvfIndisponible, EnedisIndisponible,
@@ -70,15 +73,18 @@ def point():
         return None
 
 
-def blueprint(cache, construire, quota, avis, quota_avis, lire_modeles, surcharges=None):
+def blueprint(cache, construire, quota, avis, quota_avis, lire_modeles, surcharges=None, radars=None):
     """Les routes de la scène. `cache` : le Cache des scènes (vue3d/scene.py) ;
     `construire` : la construction d'une scène, injectable ; `quota` : le
     Quota des scènes neuves, ou None sans limite ; `avis` et `quota_avis` :
     les avis sur le rendu (vue3d/avis.py) et leur Quota, ou None ;
     `lire_modeles` : (emprise) -> les éléments `3dmr`, de la forme d'Overpass ;
     `surcharges` : les surcharges locales des modèles (modeles3d.Surcharges),
-    ou None sans VUE3D_APERCUS."""
+    ou None sans VUE3D_APERCUS ; `radars` : la liste des radars fixes
+    (radars.ListeRadars), par défaut gardée dans le dossier du cache."""
     bp = Blueprint("scene", __name__)
+    if radars is None:
+        radars = ListeRadars(os.path.join(cache.dossier, "radars"))
 
     def refus_quota(lat, lon, zone, reconstruction=False):
         """La réponse 429 si la scène du point est à construire et que le
@@ -414,6 +420,28 @@ def blueprint(cache, construire, quota, avis, quota_avis, lire_modeles, surcharg
         aériennes et souterraines, poteaux, postes. Au clic, comme les
         bornes."""
         return couche(NOM_ENEDIS)
+
+    @bp.get("/api/radars")
+    def radars_fixes():
+        """Les radars fixes de l'emprise, au clic. Ni la scène ni le quota :
+        une liste nationale de 170 Ko, gardée et relue chaque mois
+        (vue3d/radars.py). Jamais pour la vue en voiture : y signaler un
+        radar en ferait un avertisseur, interdit (R413-15)."""
+        p = point()
+        if p is None:
+            return erreur(400, MESSAGE_POINT)
+        lat, lon, zone = p
+        try:
+            lat, lon = point_normalise(lat, lon)
+            reponse = jsonify(radars.dans(*emprise(lat, lon, zone)))
+        except HorsEmprise as exc:
+            return erreur(422, str(exc))
+        except RadarsIndisponibles as exc:
+            current_app.logger.warning("Radars indisponibles : %s", exc)
+            return erreur(503, f"La liste des radars de data.gouv.fr n'a pas répondu ({exc}). "
+                          "Réessayez dans quelques instants.")
+        reponse.headers["Cache-Control"] = "no-cache"
+        return reponse
 
     @bp.get("/api/solaire")
     def solaire():
