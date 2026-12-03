@@ -41,6 +41,11 @@ from .carres import (CARRES_PAR_HEURE, VEGETATION_VERSION, CarreIndisponible, Ca
 from .dpe import fetch_dpe
 from .dvf import fetch_dvf
 from .eoliennes import BlocsEoliennes
+from .lignes import BLOC_JOURS as LIGNES_BLOC_JOURS
+from .lignes import BLOC_VERSION as LIGNES_BLOC_VERSION
+from .lignes import BLOCS_PAR_HEURE as LIGNES_BLOCS_PAR_HEURE
+from .lignes import fetch_lignes, lignes_du_bloc
+from .lignes import verifier_bloc as verifier_bloc_lignes
 from .modeles3d import LecteurOverpass as LecteurModeles
 from .modeles3d import Surcharges
 from .monuments import BlocsMonuments, attente_overpass
@@ -140,10 +145,10 @@ def creer_app(dossier_cache=None, construire=construire_scene, lire_monuments=No
               lire_vegetation=fetch_vegetation, lire_vitesses=None, lire_signalisation=None,
               lire_solaire=fetch_solaire, osm=None, lire_eoliennes=None, lire_roofer=None,
               lire_modeles=None, dossier_modeles=None, lire_enedis=fetch_enedis,
-              lire_reseau=fetch_reseau):
+              lire_reseau=fetch_reseau, lire_lignes=fetch_lignes):
     """`construire`, `lire_monuments`, `lire_eoliennes`, `lire_ouvrages`, `lire_vehicules`,
     `lire_panneaux`, `lire_nuage`, `lire_dpe`, `lire_dvf`, `lire_mer`,
-    `lire_bornes`, `lire_enedis` et `lire_solaire` sont injectables
+    `lire_bornes`, `lire_enedis`, `lire_reseau`, `lire_lignes` et `lire_solaire` sont injectables
     pour les tests, qui n'appellent ni l'IGN, ni Overpass, ni l'ADEME, ni
     data.gouv, ni PVGIS, et ne chargent aucun réseau ni registre. `lire_vehicules` :
     de `vehicules.lecteur()` ; None, le service n'a ni véhicules, ni piscines,
@@ -263,6 +268,10 @@ def creer_app(dossier_cache=None, construire=construire_scene, lire_monuments=No
                                du_bloc=enedis_du_bloc, verifier=verifier_bloc_enedis,
                                jours=ENEDIS_BLOC_JOURS, libelle="Réseau Enedis")
     quota_enedis = Quota(ENEDIS_BLOCS_PAR_HEURE) if quota else None
+    blocs_lignes = BlocsBornes(cache.dossier, lire=lire_lignes, sous_dossier=f"lignes-v{LIGNES_BLOC_VERSION}",
+                               du_bloc=lignes_du_bloc, verifier=verifier_bloc_lignes,
+                               jours=LIGNES_BLOC_JOURS, libelle="Lignes à haute tension")
+    quota_lignes = Quota(LIGNES_BLOCS_PAR_HEURE) if quota else None
     signalements = Signalements(os.path.join(cache.dossier, "signalements"))
     quota_signalements = Quota(SIGNALEMENTS_PAR_HEURE) if quota else None
     avis = Avis(os.path.join(cache.dossier, "avis"))
@@ -283,7 +292,7 @@ def creer_app(dossier_cache=None, construire=construire_scene, lire_monuments=No
                                                   surcharges))
     app.register_blueprint(routes_voiture.blueprint(
         carres, vegetations, vitesses, signalisation, quota_carres, blocs_bornes, quota_blocs,
-        blocs_enedis, quota_enedis,
+        blocs_enedis, quota_enedis, blocs_lignes, quota_lignes,
         signalements, quota_signalements))
     app.register_blueprint(routes_service.blueprint(cache, stock, quota_tuiles, quota_reserve))
     return app

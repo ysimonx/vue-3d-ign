@@ -2,6 +2,8 @@
 // vue en voiture partagent : lignes aériennes tendues entre leurs supports,
 // câbles enterrés en rubans de lumière au ras du sol, poteaux, postes de
 // transformation coiffés d'un faisceau. Le courant y court en impulsions.
+// La voiture y ajoute les lignes à haute tension de RTE (`dessinerTransport`),
+// que la page de la scène dessine à sa façon (scene/couches/lignes.js).
 //
 // Chaque page dit où est un point (`place`) : `plan(lon, lat)` -> [x, y] dans
 // son repère plan, en mètres (est, nord), et `sol(x, y)` -> la hauteur du sol
@@ -39,6 +41,11 @@ export const STYLES = {
     bt_souterrain: { couleur: 0x7b6cff, rayon: 0.25, halo: 2.2, vitesse: 12, periode: 45, nom: 'Câble basse tension (BT) souterrain' },
 };
 export const COULEUR_POSTE = 0xffe066;
+// Le réseau de transport de RTE (vue3d/lignes.py), au-dessus de tout : carmin,
+// loin de l'ambre de la basse tension ; des impulsions plus longues et plus
+// rapides, à la mesure de ses portées de 300 à 500 m.
+export const STYLE_RTE = { couleur: 0xff2d55, rayon: 0.2, halo: 2.4, vitesse: 60, periode: 220,
+                           nom: 'Ligne à haute tension (RTE)' };
 const FAISCEAU_HAUT_M = 70;
 
 // Une horloge pour toutes les impulsions : chaque matériau lit la même.
@@ -83,7 +90,7 @@ function materiauCable(style, halo) {
         blending: halo ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
 }
-const MATERIAUX = Object.fromEntries(Object.entries(STYLES).map(([cle, s]) =>
+const MATERIAUX = Object.fromEntries(Object.entries({ ...STYLES, rte: STYLE_RTE }).map(([cle, s]) =>
     [cle, { coeur: materiauCable(s, false), halo: materiauCable(s, true) }]));
 
 const MAT_POTEAU = new THREE.MeshStandardMaterial({ color: 0x5b4a3a, roughness: 0.85 });
@@ -333,4 +340,90 @@ export function dessinerReseau(groupe, reseau, place, allure = { coeur: 6, halo:
     // L'horloge des impulsions avance à chaque image où l'un d'eux est rendu.
     for (const o of groupe.children) o.onBeforeRender = () => avancerHorloge(performance.now());
     return cibles;
+}
+
+
+// --- Le réseau de transport (RTE) ----------------------------------------------------------------
+//
+// Les conventions de la page de la scène (scene/couches/lignes.js) : chaque
+// support a la hauteur de son pylône BD TOPO, ou la médiane de sa tension ;
+// trois phases, aux deux bouts de la traverse et au sommet ; flèche de 3 % de
+// la portée, sans descendre à moins de 8 m au-dessus du pied des pylônes.
+const RTE_FLECHE = 0.03, RTE_DEGAGEMENT_M = 8, RTE_SEGMENTS = 16;
+const RTE_BRAS = { '63 kV': 2.5, '90 kV': 3, '150 kV': 4, '225 kV': 5, '400 kV': 8 };
+const MAT_PYLONE = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.5, roughness: 0.55 });
+// Fût d'un mètre, mis à la hauteur du pylône : pied à 6 % de la hauteur,
+// 2,1 m pour un pylône de 35 m.
+const GEO_FUT = (() => {
+    const g = new THREE.CylinderGeometry(0.012, 0.06, 1, 4, 1);
+    g.rotateY(Math.PI / 4);
+    g.translate(0, 0.5, 0);
+    return g;
+})();
+// Traverse d'un mètre de long, mise à la largeur de sa tension.
+const GEO_TRAVERSE = new THREE.BoxGeometry(0.6, 0.5, 1);
+
+/**
+ * Les lignes à haute tension `lignes` ([{ tension, supports: [[lon, lat, h,
+ * mesuree], ...], fin }]) dessinées dans `groupe`, vidé d'abord. Le dernier
+ * support d'une suite n'est posé que si `fin` n'est pas faux : sinon un autre
+ * bloc le pose.
+ */
+export function dessinerTransport(groupe, lignes, place, allure = { coeur: 6, halo: 8, echelleHalo: 1 }) {
+    viderReseau(groupe);
+    const cables = [], pylones = [];
+    for (const l of lignes) {
+        const bras = RTE_BRAS[l.tension] || 3;
+        const s = l.supports.map(([lon, lat, h]) => {
+            const [x, y] = place.plan(lon, lat);
+            return { x, y, h, sol: place.sol(x, y) };
+        });
+        s.forEach((p, i) => {
+            // Traverse perpendiculaire à la ligne : bissectrice des portées voisines.
+            const a = s[Math.max(i - 1, 0)], b = s[Math.min(i + 1, s.length - 1)];
+            p.ang = Math.atan2(b.y - a.y, b.x - a.x);
+            if (p.sol != null && (i < s.length - 1 || l.fin !== false)) pylones.push({ ...p, bras });
+        });
+        const bout = (P, z, dy) => [P.x + z * Math.sin(P.ang), P.sol + P.h + dy, -P.y + z * Math.cos(P.ang)];
+        for (let i = 0; i < s.length - 1; i++) {
+            const A = s[i], B = s[i + 1];
+            if (A.sol == null || B.sol == null) continue;
+            const portee = Math.hypot(B.x - A.x, B.y - A.y);
+            const fleche = Math.max(0, Math.min(RTE_FLECHE * portee, Math.min(A.h, B.h) - 2 - RTE_DEGAGEMENT_M));
+            for (const [z, dy] of [[-bras, -2], [bras, -2], [0, 0]]) {
+                const a = bout(A, z, dy), b = bout(B, z, dy);
+                const pts = [];
+                for (let k = 0; k <= RTE_SEGMENTS; k++) {
+                    const t = k / RTE_SEGMENTS;
+                    pts.push(new THREE.Vector3(a[0] + (b[0] - a[0]) * t,
+                                               a[1] + (b[1] - a[1]) * t - 4 * fleche * t * (1 - t),
+                                               a[2] + (b[2] - a[2]) * t));
+                }
+                cables.push(pts);
+            }
+        }
+    }
+    if (cables.length) {
+        const coeur = new THREE.Mesh(tubes(cables, STYLE_RTE.rayon, allure.coeur), MATERIAUX.rte.coeur);
+        const halo = new THREE.Mesh(tubes(cables, STYLE_RTE.halo * allure.echelleHalo, allure.halo), MATERIAUX.rte.halo);
+        coeur.userData.aJeter = halo.userData.aJeter = true;
+        halo.renderOrder = 2;
+        groupe.add(coeur, halo);
+    }
+    if (pylones.length) {
+        const futs = new THREE.InstancedMesh(GEO_FUT, MAT_PYLONE, pylones.length);
+        const traverses = new THREE.InstancedMesh(GEO_TRAVERSE, MAT_PYLONE, pylones.length);
+        const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), e = new THREE.Vector3();
+        const haut = new THREE.Vector3(0, 1, 0);
+        pylones.forEach((p, i) => {
+            q.setFromAxisAngle(haut, p.ang);
+            futs.setMatrixAt(i, m.compose(v.set(p.x, p.sol - 0.5, -p.y), q, e.set(p.h, p.h + 0.5, p.h)));
+            traverses.setMatrixAt(i, m.compose(v.set(p.x, p.sol + p.h - 2, -p.y), q, e.set(1, 1, 2 * p.bras)));
+        });
+        futs.computeBoundingSphere();
+        traverses.computeBoundingSphere();
+        futs.castShadow = traverses.castShadow = true;
+        groupe.add(futs, traverses);
+    }
+    for (const o of groupe.children) o.onBeforeRender = () => avancerHorloge(performance.now());
 }

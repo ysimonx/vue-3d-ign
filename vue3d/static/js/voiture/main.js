@@ -30,7 +30,7 @@ import './interface/ruban.js';
 import './interface/soleil.js';
 import './route/simulation.js';
 import './couches/bornes.js';
-import './couches/enedis.js';
+import './couches/reseau.js';
 import './interface/signalements.js';
 import './interface/destination.js';
 import './interface/voix.js';

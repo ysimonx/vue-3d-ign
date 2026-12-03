@@ -15,6 +15,19 @@ messages de commit et dans les commentaires des modules.
 
 ### Ajouté
 
+- **Les lignes à haute tension de RTE dans la voiture, et le réseau Enedis
+  plus loin dans la scène** (3 décembre). Une ligne de 225 000 V n'est pas
+  au réseau d'Enedis, qui distribue : c'est le transport, de RTE, que la BD
+  TOPO décrit et que la page de la scène dessinait déjà (« Lignes HT »). Le
+  bouton « Réseau » de la voiture les ajoute : lignes et pylônes par bloc de
+  5 km (`/api/lignes-bloc`, relu chaque trimestre, pylônes lus 2,5 km
+  au-delà : portées de 2 266 m au plus en Maurienne), jusqu'à 3 km autour
+  d'elle et 6 km devant, câbles carmin parcourus d'impulsions, hauteurs des
+  pylônes de la BD TOPO (41 sur 43 autour de Gardanne). Dans la scène, le
+  réseau d'Enedis est lu sur deux fois le côté de la zone (couche v3) et
+  posé sur l'anneau au-delà du terrain : ses lignes ne s'arrêtent plus au
+  bord de l'emprise (Fruges, zone de 1 000 m : 6,7 km de moyenne tension
+  aérienne, 17 postes).
 - **Les radars fixes dans la page de la scène** (3 décembre), au bouton
   « Radars fixes » : la liste du ministère de l'Intérieur publiée sur
   data.gouv.fr (Licence Ouverte 2.0, décembre 2025 : 3 206 radars en

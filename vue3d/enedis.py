@@ -52,7 +52,8 @@ journal = logging.getLogger(__name__)
 
 # Format de la couche ; l'incrémenter ne refait qu'elle.
 # 2 : les lignes moyenne tension aériennes recalées sur le LiDAR HD.
-ENEDIS_VERSION = 2
+# 3 : lue sur deux fois le côté de la zone (scene.emprise_enedis).
+ENEDIS_VERSION = 3
 
 API = "https://opendata.enedis.fr/data-fair/api/v1/datasets/{jeu}/lines"
 # Les six jeux, par leur identifiant data-fair (le titre et le lien de leur

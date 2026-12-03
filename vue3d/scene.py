@@ -364,6 +364,22 @@ def emprise(lat, lon, zone=None):
     return lon - delta, lat - delta, lon + delta, lat + delta
 
 
+# Le réseau d'Enedis se lit plus loin que la scène : ses lignes filent vers
+# les postes et les villages voisins, et la vue, qui recule jusqu'à l'anneau,
+# les montre coupées net au bord de l'emprise. Deux fois le côté de la zone,
+# soit quatre fois sa surface ; l'anneau la couvre toujours (au moins
+# ANNEAU_DEMI_M = 1 000 m de demi-côté pour 356 m de zone, et 2,8 fois la
+# zone de part et d'autre au-delà), et la page y pose le réseau sur son relief.
+ENEDIS_FACTEUR_ZONE = 2
+
+
+def emprise_enedis(lat, lon, zone=None):
+    """Emprise (ouest, sud, est, nord) du réseau Enedis : celle de la scène,
+    ENEDIS_FACTEUR_ZONE fois plus large de côté."""
+    delta = ENEDIS_FACTEUR_ZONE * (SCENE_DELTA if zone is None else zone / 2 / 111320)
+    return lon - delta, lat - delta, lon + delta, lat + delta
+
+
 def emprise_anneau(lat, lon, demi_m=ANNEAU_DEMI_M, zone=None):
     """Emprise (ouest, sud, est, nord) de l'anneau, carrée en mètres. Elle
     grandit avec la zone, que la vue regarde de plus loin."""
@@ -1387,7 +1403,8 @@ class Cache:
         """Chemin du dossier où la couche du réseau Enedis du point est écrite.
 
         Jamais lue d'avance, datée, relue par « Reconstruire la scène »,
-        comme les bornes ; elle ne lit rien de la scène (vue3d/enedis.py).
+        comme les bornes ; elle ne lit rien de la scène (vue3d/enedis.py), et
+        couvre deux fois le côté de sa zone (emprise_enedis).
 
         Les lignes moyenne tension aériennes sont recalées sur les câbles
         que garde la couche du nuage, lue d'abord au besoin.
@@ -1409,7 +1426,8 @@ class Cache:
         return self._obtenir_couche(
             NOM_ENEDIS, lat, lon, construire, lire,
             lambda message: EnedisIndisponible(f"réseau Enedis illisible : {message}"),
-            lambda bbox, brut, scene: enedis_pour_emprise(*bbox, brut), zone=zone)
+            lambda bbox, brut, scene: enedis_pour_emprise(*bbox, brut), zone=zone,
+            etendue=emprise_enedis)
 
     def obtenir_solaire(self, lat, lon, construire=construire, zone=None):
         """Chemin du dossier où le climat solaire du point est écrit.

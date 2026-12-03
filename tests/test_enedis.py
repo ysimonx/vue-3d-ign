@@ -196,3 +196,30 @@ def test_les_cables_du_nuage_passent_par_sa_couche():
     clair = nuage.fils_en_clair(couche)
     assert clair["x"] == [10.0, 30.0, 50.0] and clair["y"] == [5.0, 5.0, 5.0]
     assert nuage.fils_en_clair(None) is None
+
+
+# --- Emprise de la couche de la scène --------------------------------------------------------------
+
+def test_le_reseau_de_la_scene_couvre_deux_fois_le_cote_de_la_zone(tmp_path):
+    import gzip
+    import json
+
+    from vue3d import app as module_app
+    from vue3d.scene import emprise, emprise_enedis
+    for zone in (None, 1000):
+        w, s, e, n = emprise(45.0, 5.0, zone=zone)
+        w2, s2, e2, n2 = emprise_enedis(45.0, 5.0, zone=zone)
+        assert (e2 - w2, n2 - s2) == (pytest.approx(2 * (e - w)), pytest.approx(2 * (n - s)))
+        assert (w2 + e2) / 2 == pytest.approx(5.0) and (s2 + n2) / 2 == pytest.approx(45.0)
+    lues = []
+
+    def lire_enedis(*bbox):
+        lues.append(bbox)
+        return {"lu_le": "2026-12-03", "jeux": {}}
+
+    scene = {"version": 1, "bbox": [0, 0, 1, 1], "batiments": {"features": []}}
+    client = module_app.creer_app(
+        str(tmp_path), construire=lambda lat, lon, avancer=None, zone=None: (gzip.compress(json.dumps(scene).encode()), b""),
+        lire_enedis=lire_enedis).test_client()
+    assert client.get("/api/enedis?lat=45&lon=5&zone=1000").status_code == 200
+    assert lues == [pytest.approx(emprise_enedis(45.0, 5.0, zone=1000))]

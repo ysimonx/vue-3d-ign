@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { COULEUR_POSTE, STYLES, dessinerReseau } from '../../commun/reseau-electrique.js';
 import { URL_ENEDIS } from '../socle/reseau.js';
 import { toLocal, toLonLat } from '../socle/projection.js';
-import { terrain, reliefRegle, ySol } from '../terrain/etat.js';
+import { terrain, reliefRegle, ySol, anneauRelief, relief, altitudeRef, exagVert } from '../terrain/etat.js';
 import { scene } from '../socle/rendu.js';
 import { ajouterCiblesSurvol, majCiblesSurvol } from '../interface/survol.js';
 import { citerSource, majCredits } from '../interface/credits.js';
@@ -25,12 +25,17 @@ citerSource('enedis', () => enedisActif);
 poserSurLeRelief({ construire: () => { if (RESEAU) construireEnedis(); },
                    placer: () => { if (RESEAU && groupeEnedis.children.length) construireEnedis(); } });
 
-// Le repère de la scène : mètres locaux, sol exagéré, rien hors du terrain.
+// Le repère de la scène : mètres locaux, sol exagéré. Le réseau est lu sur
+// deux fois le côté de la zone (vue3d/scene.py, emprise_enedis) : au-delà du
+// terrain, il se pose sur l'anneau, comme les lignes à haute tension.
 const PLACE = {
     plan: toLocal,
     sol: (x, y) => {
         const [lon, lat] = toLonLat(x, y);
-        return terrain && terrain.alt(lon, lat) != null ? ySol(lon, lat) : null;
+        if (terrain && terrain.alt(lon, lat) != null) return ySol(lon, lat);
+        const a = anneauRelief ? anneauRelief.alt(lon, lat) : null;
+        if (a == null || Number.isNaN(a)) return null;
+        return relief && terrain ? (a - altitudeRef) * exagVert : 0;
     },
 };
 
@@ -62,11 +67,12 @@ function resumerEnedis() {
     }).join('');
     const vide = !lignes && !RESEAU.poteaux.length && !RESEAU.postes.length;
     document.getElementById('enedis-resume').innerHTML = vide
-        ? '<div class="note">Aucun ouvrage Enedis publié dans l\'emprise.</div>'
+        ? '<div class="note">Aucun ouvrage Enedis publié sur deux fois la zone de la vue.</div>'
         : lignes + stat('poteaux', RESEAU.poteaux.length.toLocaleString('fr-FR'))
           + stat(pastille(COULEUR_POSTE) + 'postes de transformation', RESEAU.postes.length.toLocaleString('fr-FR'));
     document.getElementById('enedis-note').innerHTML =
-        `Open data d'Enedis, lu le ${dateLongue(RESEAU.lu_le)} ; « Reconstruire la scène » le relit. `
+        `Open data d'Enedis, lu le ${dateLongue(RESEAU.lu_le)} sur deux fois le côté de la zone ; `
+        + '« Reconstruire la scène » le relit. '
         + (RESEAU.recalage && RESEAU.recalage.recalees
             ? `${RESEAU.recalage.recalees} portée${RESEAU.recalage.recalees > 1 ? 's' : ''} moyenne tension sur ${RESEAU.recalage.portees} `
               + `recalée${RESEAU.recalage.recalees > 1 ? 's' : ''} sur les câbles vus par le LiDAR HD (jusqu'à `

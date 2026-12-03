@@ -250,7 +250,8 @@ class BlocsBornes:
     nord) -> réponse brute (fetch_bornes), injectable pour les tests ;
     `aujourdhui` : la date du jour, de même.
 
-    Les blocs du réseau Enedis (vue3d/enedis.py) suivent la même mécanique :
+    Les blocs du réseau Enedis (vue3d/enedis.py) et des lignes à haute tension
+    (vue3d/lignes.py) suivent la même mécanique :
     `sous_dossier`, `du_bloc` ((bi, bj, lire) -> bloc), `verifier`, `jours`
     et `libelle` la règlent."""
 
