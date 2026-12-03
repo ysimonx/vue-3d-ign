@@ -77,7 +77,8 @@ from .constructions import (COUCHE_PONCTUELLES, COUCHE_RESERVOIRS,
 from .couches import (COUCHE_BATIMENTS, COUCHE_FORET, COUCHE_ROUTES,
                       COUCHE_VEGETATION, lire_couche)
 from .bornes import BORNES_VERSION, bornes_pour_emprise, fetch_bornes
-from .enedis import ENEDIS_VERSION, a_des_lignes_aeriennes_hta, enedis_pour_emprise, fetch_enedis
+from .enedis import (ENEDIS_VERSION, a_des_lignes_aeriennes_hta, enedis_pour_emprise, fetch_enedis,
+                     recaler_couche)
 from .dpe import DPE_VERSION, dpe_pour_emprise, fetch_dpe
 from .dvf import DVF_VERSION, dvf_pour_emprise, fetch_dvf
 from .eoliennes import EOLIENNES_VERSION, eoliennes_pour_emprise, fetch_eoliennes
@@ -207,6 +208,9 @@ NOM_DVF = f"dvf-v{DVF_VERSION}.json.gz"
 NOM_BORNES = f"bornes-v{BORNES_VERSION}.json.gz"
 # Le réseau d'Enedis, de même.
 NOM_ENEDIS = f"enedis-v{ENEDIS_VERSION}.json.gz"
+# Le même réseau, avant le recalage sur le nuage : la page le montre sans
+# attendre, et la couche recalée en est tirée.
+NOM_ENEDIS_BRUT = f"enedis-brut-v{ENEDIS_VERSION}.json.gz"
 # Le climat solaire de PVGIS, de même : la page en calcule l'ensoleillement des toits.
 NOM_SOLAIRE = f"solaire-v{SOLAIRE_VERSION}.json.gz"
 
@@ -1399,35 +1403,51 @@ class Cache:
             lambda message: BornesIndisponibles(f"bornes de recharge illisibles : {message}"),
             lambda bbox, brut, scene: bornes_pour_emprise(*bbox, brut), zone=zone)
 
-    def obtenir_enedis(self, lat, lon, construire=construire, zone=None):
-        """Chemin du dossier où la couche du réseau Enedis du point est écrite.
+    def obtenir_enedis_brut(self, lat, lon, construire=construire, zone=None):
+        """Chemin du dossier où la couche du réseau Enedis du point est
+        écrite telle qu'Enedis la publie, sans recalage : la page la montre
+        pendant que le nuage se lit.
 
         Jamais lue d'avance, datée, relue par « Reconstruire la scène »,
         comme les bornes ; elle ne lit rien de la scène (vue3d/enedis.py), et
         couvre deux fois le côté de sa zone (emprise_enedis).
 
-        Les lignes moyenne tension aériennes sont recalées sur les câbles
-        que garde la couche du nuage, lue d'abord au besoin.
+        Raises:
+            EnedisIndisponible si l'open data d'Enedis n'a pas répondu : rien
+            n'est écrit, la demande suivante réessaie.
+        """
+        return self._obtenir_couche(
+            NOM_ENEDIS_BRUT, lat, lon, construire, self.lire_enedis,
+            lambda message: EnedisIndisponible(f"réseau Enedis illisible : {message}"),
+            lambda bbox, brut, scene: enedis_pour_emprise(*bbox, brut), zone=zone,
+            etendue=emprise_enedis)
+
+    def obtenir_enedis(self, lat, lon, construire=construire, zone=None):
+        """Chemin du dossier où la couche du réseau Enedis du point est
+        écrite, ses lignes moyenne tension aériennes recalées sur les câbles
+        que garde la couche du nuage : la couche brute (obtenir_enedis_brut),
+        lue d'abord au besoin, et le nuage, s'il y a de quoi recaler.
 
         Raises:
             EnedisIndisponible si l'open data d'Enedis, ou le nuage, n'a pas
             répondu : rien n'est écrit, la demande suivante réessaie.
         """
         def lire(*bbox):
-            # Les câbles du nuage de la scène, s'il en faut pour recaler une
-            # ligne moyenne tension aérienne : sa couche, déjà lue d'ordinaire.
-            brut = self.lire_enedis(*bbox)
-            if a_des_lignes_aeriennes_hta(brut, *bbox):
+            dossier = self.obtenir_enedis_brut(lat, lon, construire=construire, zone=zone)
+            with gzip.open(os.path.join(dossier, NOM_ENEDIS_BRUT), "rt", encoding="utf-8") as f:
+                couche = json.load(f)
+            fils = None
+            if a_des_lignes_aeriennes_hta(couche, *bbox):
+                # Les câbles du nuage de la scène : sa couche, déjà lue d'ordinaire.
                 dossier = self.obtenir_nuage(lat, lon, construire=construire, zone=zone)
                 with gzip.open(os.path.join(dossier, NOM_NUAGE), "rt", encoding="utf-8") as f:
-                    brut["fils"] = fils_en_clair(json.load(f))
-            return brut
+                    fils = fils_en_clair(json.load(f))
+            return couche, fils
 
         return self._obtenir_couche(
             NOM_ENEDIS, lat, lon, construire, lire,
             lambda message: EnedisIndisponible(f"réseau Enedis illisible : {message}"),
-            lambda bbox, brut, scene: enedis_pour_emprise(*bbox, brut), zone=zone,
-            etendue=emprise_enedis)
+            lambda bbox, lu, scene: recaler_couche(*lu), zone=zone, etendue=emprise_enedis)
 
     def obtenir_solaire(self, lat, lon, construire=construire, zone=None):
         """Chemin du dossier où le climat solaire du point est écrit.

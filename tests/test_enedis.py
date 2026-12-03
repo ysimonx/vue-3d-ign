@@ -254,3 +254,50 @@ def test_un_jeu_de_plus_d_une_page_se_lit_en_entier(monkeypatch):
                         if "after" not in params else {"total": 1500, "features": []})
     with pytest.raises(requests.RequestException, match="1000 objets lus sur 1500"):
         enedis._jeu("jeu", *BBOX)
+
+
+def test_la_couche_brute_n_attend_pas_le_nuage(tmp_path):
+    """`recalage=0` : le réseau tel qu'Enedis le publie, sans lire le nuage ;
+    la couche recalée en est tirée ensuite, sans relire Enedis."""
+    import gzip
+    import json
+
+    from vue3d import app as module_app
+    lus = {"enedis": 0, "nuage": 0}
+
+    def lire_enedis(w, s, e, n):
+        lus["enedis"] += 1
+        milieu = [(w + e) / 2, (s + n) / 2]
+        return {"lu_le": "2026-12-03", "jeux": {
+            "hta_aerien": [{"geometry": {"type": "LineString", "coordinates": [[w, s], milieu]}}]}}
+
+    def lire_nuage(*bbox):
+        lus["nuage"] += 1
+        return None                        # hors couverture LiDAR HD
+
+    scene = {"version": 1, "bbox": [0, 0, 1, 1], "batiments": {"features": []}}
+    client = module_app.creer_app(
+        str(tmp_path), construire=lambda lat, lon, avancer=None, zone=None: (gzip.compress(json.dumps(scene).encode()), b""),
+        lire_enedis=lire_enedis, lire_nuage=lire_nuage).test_client()
+    r = client.get("/api/enedis?lat=45&lon=5&recalage=0")
+    brute = json.loads(gzip.decompress(r.data))
+    assert r.status_code == 200 and brute["recalage"] is None and len(brute["lignes"]["hta_aerien"]) == 1
+    assert lus == {"enedis": 1, "nuage": 0}
+    recalee = json.loads(gzip.decompress(client.get("/api/enedis?lat=45&lon=5").data))
+    assert lus["enedis"] == 1 and lus["nuage"] >= 1
+    assert recalee == brute
+
+
+def test_la_couche_recalee_est_celle_lue_avec_les_cables():
+    """Recaler la couche brute rend ce que la lecture avec les câbles rendait."""
+    import numpy as np
+    from vue3d.nuage import vers_lambert93
+    xs, ys = vers_lambert93([5.665, 5.675], [43.525, 43.525])
+    fx = np.linspace(xs[0] + 10, xs[1] - 10, 12)
+    fils = {"x": fx.tolist(), "y": (np.full_like(fx, float(ys[0])) + 12).tolist(), "h": [9.0] * 12}
+    brut = {"lu_le": "2026-12-03", "jeux": {"hta_aerien": [
+        {"geometry": {"type": "LineString", "coordinates": [[5.665, 43.525], [5.675, 43.525]]}}]}}
+    avec = enedis.enedis_pour_emprise(*BBOX, brut | {"fils": fils})
+    sans = enedis.enedis_pour_emprise(*BBOX, brut)
+    assert avec["recalage"]["recalees"] == 1 and sans["recalage"] is None
+    assert enedis.recaler_couche(sans, fils) == avec

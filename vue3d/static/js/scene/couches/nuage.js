@@ -38,8 +38,8 @@ export let ajouresNuage = new Set();
 // d'origine) et couleurs pour les écarts aux toits (verifierToits).
 export let pointsNuage = null;
 // Tant que le nuage se lit, une promesse que sa fin (lu, absent ou abandonné)
-// tient : le réseau Enedis l'attend avant d'être demandé. Le serveur relit
-// la même zone pour recaler ses lignes (vue3d/scene.py, obtenir_enedis), et
+// tient : le réseau Enedis l'attend avant d'en demander le recalage. Le
+// serveur relit la même zone pour recaler ses lignes (obtenir_enedis), et
 // les deux lectures ensemble ont valu un 429 de la Géoplateforme à Fruges,
 // zone de 1 000 m, le 3 décembre 2026.
 export let attenteNuage = null;

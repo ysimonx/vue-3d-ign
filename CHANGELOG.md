@@ -159,6 +159,12 @@ messages de commit et dans les commentaires des modules.
 
 ### Changé
 
+- **Le réseau Enedis s'affiche sans attendre le nuage LiDAR HD** (3
+  décembre). Le clic montre d'abord le réseau tel qu'Enedis le publie
+  (`/api/enedis?recalage=0`, couche à part), puis, le nuage lu, la couche
+  recalée, que le serveur en tire sans relire Enedis et qui est la même
+  qu'avant. À Fruges, zone de 800 m, clic à l'ouverture : le réseau à
+  l'écran deux minutes avant la fin du nuage, recalé une seconde après.
 - **Un coupé à la place de la berline de la vue en voiture** (2 décembre).
   La maquette était un profil de côté extrudé sur la largeur, aux flancs
   plats, « vraiment moche, Lego ». Elle est maintenant un volume galbé fait
@@ -217,7 +223,7 @@ messages de commit et dans les commentaires des modules.
   Les pages se suivent maintenant par les clés de tri du dernier objet lu
   (l'Étoile, zone de 1 000 m : 4 527 câbles moyenne tension et 7 099 basse
   tension souterrains), et les six jeux se lisent ensemble (14,1 s l'un après
-  l'autre, 6,7 s ainsi). Le clic attend aussi la fin de la lecture du nuage
+  l'autre, 6,7 s ainsi). Le recalage attend la fin de la lecture du nuage
   LiDAR HD, que le serveur relit pour recaler les lignes : les deux lectures
   ensemble valaient un refus 429 de la Géoplateforme.
 

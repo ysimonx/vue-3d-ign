@@ -12,10 +12,13 @@ import { scene } from '../socle/rendu.js';
 import { ajouterCiblesSurvol, majCiblesSurvol } from '../interface/survol.js';
 import { citerSource, majCredits } from '../interface/credits.js';
 import { poserSurLeRelief } from '../terrain/relief.js';
-import { dateLongue, etatFoncier, lireALaDemande } from './foncier.js';
+import { dateLongue, lireALaDemande } from './foncier.js';
 import { attenteNuage } from './nuage.js';
 
 let RESEAU = null;               // { lu_le, lignes, poteaux, postes, nombres, recalage }
+// Le réseau s'affiche tel qu'Enedis le publie (`recalage=0`), puis recalé sur
+// le nuage quand il est lu : 'attente', 'echec', ou null (fait, ou rien à recaler).
+let recalage = null;
 let enedisActif = false;
 const groupeEnedis = new THREE.Group();
 groupeEnedis.visible = false;
@@ -74,6 +77,10 @@ function resumerEnedis() {
     document.getElementById('enedis-note').innerHTML =
         `Open data d'Enedis, lu le ${dateLongue(RESEAU.lu_le)} sur deux fois le côté de la zone ; `
         + '« Reconstruire la scène » le relit. '
+        + (recalage === 'attente' ? 'Les lignes moyenne tension aériennes seront recalées sur les câbles vus par '
+              + 'le LiDAR HD dès le nuage lu. ' : '')
+        + (recalage === 'echec' ? 'Le recalage des lignes moyenne tension aériennes sur le LiDAR HD n\'a pas pu '
+              + 'se faire : elles restent où Enedis les publie. ' : '')
         + (RESEAU.recalage && RESEAU.recalage.recalees
             ? `${RESEAU.recalage.recalees} portée${RESEAU.recalage.recalees > 1 ? 's' : ''} moyenne tension sur ${RESEAU.recalage.portees} `
               + `recalée${RESEAU.recalage.recalees > 1 ? 's' : ''} sur les câbles vus par le LiDAR HD (jusqu'à `
@@ -92,24 +99,42 @@ document.getElementById('enedis-nuit').addEventListener('click', () => {
     heure.dispatchEvent(new Event('input'));
 });
 
+/**
+ * La couche recalée, une fois le nuage lu : le serveur la tire de la couche
+ * brute et des câbles du nuage. Il relit le nuage de la zone au besoin : pas
+ * pendant la lecture de la page, les deux ensemble ont valu un 429 de la
+ * Géoplateforme à Fruges, zone de 1 000 m, le 3 décembre 2026. Trois minutes
+ * au plus : la zone entière se lit en 30 à 70 s.
+ */
+async function recaler() {
+    recalage = 'attente';
+    resumerEnedis();
+    if (attenteNuage) await Promise.race([attenteNuage, new Promise(r => setTimeout(r, 180000))]);
+    try {
+        const r = await fetch(URL_ENEDIS, { cache: 'no-cache' });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        RESEAU = await r.json();
+        recalage = null;
+        construireEnedis();
+    } catch (e) {
+        recalage = 'echec';
+    }
+    resumerEnedis();
+}
+
 document.getElementById('t-enedis').addEventListener('click', async e => {
     const bouton = e.currentTarget;
     if (!RESEAU) {
         if (bouton.dataset.lecture) return;
         bouton.dataset.lecture = '1';
-        // Le serveur recale les lignes sur le nuage de la zone : pas de
-        // seconde lecture du nuage pendant celle de la page. Trois minutes au
-        // plus : la zone entière se lit en 30 à 70 s.
-        if (attenteNuage) {
-            etatFoncier('Données Enedis : en attente du nuage LiDAR HD, lu en ce moment…', true);
-            await Promise.race([attenteNuage, new Promise(r => setTimeout(r, 180000))]);
-        }
-        const couche = await lireALaDemande('Données Enedis', 'de l\'open data d\'Enedis', URL_ENEDIS);
+        // Sans attendre le nuage : le réseau tel qu'Enedis le publie.
+        const couche = await lireALaDemande('Données Enedis', 'de l\'open data d\'Enedis', `${URL_ENEDIS}&recalage=0`);
         delete bouton.dataset.lecture;
         if (!couche) return;
         RESEAU = couche;
         construireEnedis();
         resumerEnedis();
+        if (RESEAU.lignes.hta_aerien && RESEAU.lignes.hta_aerien.length) recaler();
     }
     enedisActif = !enedisActif;
     bouton.classList.toggle('on', enedisActif);

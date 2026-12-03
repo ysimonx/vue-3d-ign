@@ -174,12 +174,10 @@ def fetch_enedis(west, south, east, north):
             "lu_le": datetime.date.today().isoformat(), "fils": None}
 
 
-def a_des_lignes_aeriennes_hta(brut, west, south, east, north):
-    """Vrai si une portée HTA aérienne a un bout dans l'emprise : le recalage
-    a alors besoin des câbles du nuage."""
-    return any(_dans(t[i], west, south, east, north)
-               for e in ((brut or {}).get("jeux") or {}).get("hta_aerien") or []
-               for t in _traces(e.get("geometry")) for i in range(len(t)))
+def a_des_lignes_aeriennes_hta(couche, west, south, east, north):
+    """Vrai si une portée HTA aérienne de la couche a un bout dans l'emprise :
+    le recalage a alors besoin des câbles du nuage."""
+    return any(_dans(p, west, south, east, north) for t in couche["lignes"]["hta_aerien"] for p in t)
 
 
 def _droite_du_fil(xa, ya, xb, yb, fx, fy, fh):
@@ -333,6 +331,17 @@ def enedis_pour_emprise(west, south, east, north, brut):
     return {"version": ENEDIS_VERSION, "lu_le": (brut or {}).get("lu_le"), "lignes": lignes,
             "poteaux": points["poteaux"], "postes": points["postes"], "nombres": nombres,
             "recalage": recalage}
+
+
+def recaler_couche(couche, fils):
+    """La couche `couche` d'enedis_pour_emprise, lue sans câbles, recalée sur
+    `fils` : la même que si elle avait été lue avec eux.
+
+    Les lignes moyenne tension aériennes n'attendent pas le nuage : la page
+    montre la couche brute (Cache.obtenir_enedis_brut), puis celle-ci."""
+    lignes = dict(couche["lignes"])
+    lignes["hta_aerien"], recalage = _recaler(lignes["hta_aerien"], fils)
+    return couche | {"lignes": lignes, "recalage": recalage}
 
 
 def _recaler(traces, fils):

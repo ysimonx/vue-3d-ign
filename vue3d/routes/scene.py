@@ -20,7 +20,8 @@
     GET /api/dpe?lat=…&lon=…         les DPE de l'ADEME, à la demande de la page seulement
     GET /api/dvf?lat=…&lon=…         les ventes DVF des parcelles, de même
     GET /api/bornes?lat=…&lon=…      les bornes de recharge (IRVE, data.gouv.fr), de même
-    GET /api/enedis?lat=…&lon=…      le réseau de distribution d'Enedis (open data), de même
+    GET /api/enedis?lat=…&lon=…      le réseau de distribution d'Enedis (open data), de même ;
+                                     `recalage=0` : sans attendre le nuage qui le recale
     GET /api/radars?lat=…&lon=…      les radars fixes (ministère de l'Intérieur, data.gouv.fr), de même
     GET /api/solaire?lat=…&lon=…     l'année type du rayonnement (PVGIS), de même
     GET /api/avancement?lat=…&lon=…  l'étape de la construction en cours
@@ -43,8 +44,9 @@ from flask import Blueprint, current_app, jsonify, request, send_from_directory
 from ..avis import AVIS_OCTETS_MAX, AvisComplets, AvisInvalide
 from ..modeles3d import FICHIER_MODELE, ModelesIndisponibles, modeles_pour_emprise
 from ..radars import ListeRadars, RadarsIndisponibles
-from ..scene import (NOM_BORNES, NOM_DPE, NOM_DVF, NOM_ENEDIS, NOM_EOLIENNES, NOM_MONUMENTS, NOM_NUAGE,
-                     NOM_NUAGE_PROCHE, NOM_ORTHO, NOM_OUVRAGES, NOM_PANNEAUX, NOM_ROOFER, NOM_SCENE, NOM_SOLAIRE,
+from ..scene import (NOM_BORNES, NOM_DPE, NOM_DVF, NOM_ENEDIS, NOM_ENEDIS_BRUT, NOM_EOLIENNES, NOM_MONUMENTS,
+                     NOM_NUAGE, NOM_NUAGE_PROCHE, NOM_ORTHO, NOM_OUVRAGES, NOM_PANNEAUX, NOM_ROOFER, NOM_SCENE,
+                     NOM_SOLAIRE,
                      BornesIndisponibles, DpeIndisponibles, DvfIndisponible, EnedisIndisponible,
                      EoliennesIndisponibles, HorsEmprise,
                      MonumentsIndisponibles,
@@ -145,6 +147,8 @@ def blueprint(cache, construire, quota, avis, quota_avis, lire_modeles, surcharg
                 return cache.obtenir_bornes(*p, construire=construire, zone=zone), None
             if couche == NOM_ENEDIS:
                 return cache.obtenir_enedis(*p, construire=construire, zone=zone), None
+            if couche == NOM_ENEDIS_BRUT:
+                return cache.obtenir_enedis_brut(*p, construire=construire, zone=zone), None
             if couche == NOM_SOLAIRE:
                 return cache.obtenir_solaire(*p, construire=construire, zone=zone), None
             if couche == COUCHE_PISCINES:
@@ -418,8 +422,9 @@ def blueprint(cache, construire, quota, avis, quota_avis, lire_modeles, surcharg
     def enedis():
         """Le réseau de distribution d'Enedis autour du point : lignes
         aériennes et souterraines, poteaux, postes. Au clic, comme les
-        bornes."""
-        return couche(NOM_ENEDIS)
+        bornes. `recalage=0` : tel qu'Enedis le publie, sans attendre le
+        nuage qui recale ses lignes moyenne tension aériennes."""
+        return couche(NOM_ENEDIS_BRUT if request.args.get("recalage") == "0" else NOM_ENEDIS)
 
     @bp.get("/api/radars")
     def radars_fixes():
