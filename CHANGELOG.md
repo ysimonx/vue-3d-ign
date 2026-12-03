@@ -15,6 +15,24 @@ messages de commit et dans les commentaires des modules.
 
 ### Ajouté
 
+- **Les zones accidentogènes dans la voiture** (3 décembre). Un triangle de
+  danger, à côté de la limitation, annonce la zone de la route prévue 10 s
+  avant d'y entrer (200 m au moins), puis, dedans, ses accidents corporels
+  sur les 850 m de route qui en comptent le plus ; la voix le dit une fois, si
+  elle est active. Une zone : 850 m de route où les cinq dernières années
+  comptent au moins 4 accidents et 4 tués ou blessés hospitalisés, 8 et 6
+  quand ils ont eu lieu en ville, d'après le fichier national des accidents
+  (BAAC, ONISR, data.gouv.fr, 2021 à 2025 : 260 452 accidents en
+  métropole). La longueur et les cinq ans sont ceux des « points noirs » du
+  ministère chargé des Transports ; les seuils sont mesurés : 524 zones sur
+  les routes numérotées hors agglomération, et en ville 2,6 % des voies
+  autour des Champs-Élysées, rien à Aix-en-Provence. `vue3d/accidents.py`
+  lit la liste chaque mois (`/api/accidents-bloc`, blocs de 2 km) ; la page
+  rattache chaque accident aux tronçons à moins de 15 m et cherche les zones
+  le long de la route prévue et de ce qu'elle vient de parcourir
+  (`route/accidents.js`). Aucun radar : les signaler à qui conduit est
+  interdit (code de la route, R413-15).
+
 - **Les lignes à haute tension de RTE dans la voiture, et le réseau Enedis
   plus loin dans la scène** (3 décembre). Une ligne de 225 000 V n'est pas
   au réseau d'Enedis, qui distribue : c'est le transport, de RTE, que la BD

@@ -41,6 +41,7 @@ from .carres import (CARRES_PAR_HEURE, VEGETATION_VERSION, CarreIndisponible, Ca
 from .dpe import fetch_dpe
 from .dvf import fetch_dvf
 from .eoliennes import BlocsEoliennes
+from .accidents import ListeAccidents
 from .lignes import BLOC_JOURS as LIGNES_BLOC_JOURS
 from .lignes import BLOC_VERSION as LIGNES_BLOC_VERSION
 from .lignes import BLOCS_PAR_HEURE as LIGNES_BLOCS_PAR_HEURE
@@ -145,7 +146,7 @@ def creer_app(dossier_cache=None, construire=construire_scene, lire_monuments=No
               lire_vegetation=fetch_vegetation, lire_vitesses=None, lire_signalisation=None,
               lire_solaire=fetch_solaire, osm=None, lire_eoliennes=None, lire_roofer=None,
               lire_modeles=None, dossier_modeles=None, lire_enedis=fetch_enedis,
-              lire_reseau=fetch_reseau, lire_lignes=fetch_lignes):
+              lire_reseau=fetch_reseau, lire_lignes=fetch_lignes, lire_accidents=None):
     """`construire`, `lire_monuments`, `lire_eoliennes`, `lire_ouvrages`, `lire_vehicules`,
     `lire_panneaux`, `lire_nuage`, `lire_dpe`, `lire_dvf`, `lire_mer`,
     `lire_bornes`, `lire_enedis`, `lire_reseau`, `lire_lignes` et `lire_solaire` sont injectables
@@ -154,6 +155,8 @@ def creer_app(dossier_cache=None, construire=construire_scene, lire_monuments=No
     de `vehicules.lecteur()` ; None, le service n'a ni véhicules, ni piscines,
     ni navires.
     `lire_panneaux` : de `panneaux.lecteur()` ; None, pas de panneaux.
+    `lire_accidents` : une liste des accidents (accidents.ListeAccidents) ;
+    None, celle du dossier du cache, lue de data.gouv.fr à la première demande.
     `lire_roofer` : de `roofer.lecteur()` ; None, pas de toits de roofer.
     `osm` : de `osm_local.lecteur()`, à la place d'Overpass ; None, Overpass.
     `lire_eoliennes` : (emprise) -> réponse Overpass des éoliennes ; None : de
@@ -273,6 +276,7 @@ def creer_app(dossier_cache=None, construire=construire_scene, lire_monuments=No
                                jours=LIGNES_BLOC_JOURS, libelle="Lignes à haute tension")
     quota_lignes = Quota(LIGNES_BLOCS_PAR_HEURE) if quota else None
     signalements = Signalements(os.path.join(cache.dossier, "signalements"))
+    accidents = lire_accidents or ListeAccidents(os.path.join(cache.dossier, "accidents"))
     quota_signalements = Quota(SIGNALEMENTS_PAR_HEURE) if quota else None
     avis = Avis(os.path.join(cache.dossier, "avis"))
     quota_avis = Quota(AVIS_PAR_HEURE) if quota else None
@@ -293,7 +297,7 @@ def creer_app(dossier_cache=None, construire=construire_scene, lire_monuments=No
     app.register_blueprint(routes_voiture.blueprint(
         carres, vegetations, vitesses, signalisation, quota_carres, blocs_bornes, quota_blocs,
         blocs_enedis, quota_enedis, blocs_lignes, quota_lignes,
-        signalements, quota_signalements))
+        signalements, quota_signalements, accidents))
     app.register_blueprint(routes_service.blueprint(cache, stock, quota_tuiles, quota_reserve))
     return app
 

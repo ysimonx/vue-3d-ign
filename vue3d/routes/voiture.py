@@ -16,6 +16,8 @@
                                    chaque mois
     GET /api/lignes-bloc?i=…&j=…   les lignes à haute tension (RTE, BD TOPO)
                                    d'un bloc de 5 km, relues chaque trimestre
+    GET /api/accidents-bloc?i=…&j=…  les accidents corporels des cinq dernières
+                                   années (BAAC) d'un bloc de 2 km
     POST /api/signalement          le bouton ⚠ : sa capture et l'état du sol,
                                    gardés pour l'analyse
 """
@@ -26,6 +28,8 @@ import secrets
 import requests
 from flask import Blueprint, current_app, jsonify, request, send_from_directory
 
+from ..accidents import AccidentsIndisponibles
+from ..accidents import BlocHorsEmprise as AccidentsHorsEmprise
 from ..bornes import BlocHorsEmprise, verifier_bloc
 from ..carres import CarreHorsEmprise, CarreIndisponible
 from ..signalements import SIGNALEMENT_OCTETS_MAX, SignalementInvalide, SignalementsComplets
@@ -33,14 +37,16 @@ from .reponses import erreur, refus_intersite, servir_gzip
 
 
 def blueprint(carres, vegetations, vitesses, signalisation, quota_carres, blocs_bornes, quota_blocs,
-              blocs_enedis, quota_enedis, blocs_lignes, quota_lignes, signalements, quota_signalements):
+              blocs_enedis, quota_enedis, blocs_lignes, quota_lignes, signalements, quota_signalements,
+              accidents):
     """Les routes de la voiture. `carres`, `vegetations`, `vitesses`,
     `signalisation` : les stocks de ses carrés (vue3d/carres.py), comptés
     ensemble par `quota_carres` ; `blocs_bornes` et `quota_blocs` : les blocs de bornes
     (vue3d/bornes.py) ; `blocs_enedis` et `quota_enedis` : ceux du réseau
     Enedis (vue3d/enedis.py) ; `blocs_lignes` et `quota_lignes` : ceux des
     lignes à haute tension (vue3d/lignes.py) ; `signalements` et `quota_signalements` : le bouton ⚠
-    (vue3d/signalements.py). Un quota None ne limite rien."""
+    (vue3d/signalements.py) ; `accidents` : la liste des accidents corporels
+    (vue3d/accidents.py). Un quota None ne limite rien."""
     bp = Blueprint("voiture", __name__)
 
     @bp.get("/voiture")
@@ -72,6 +78,30 @@ def blueprint(carres, vegetations, vitesses, signalisation, quota_carres, blocs_
         """Les stops, cédez-le-passage et feux des tronçons d'un carré de la
         voiture : une couche à part, lue à Overpass par bloc de 2 km."""
         return servir_carre(signalisation, "signalisation")
+
+    @bp.get("/api/accidents-bloc")
+    def accidents_bloc():
+        """Les accidents corporels des cinq dernières années d'un bloc de 2 km
+        de la grille Lambert-93 (vue3d/accidents.py) : la page y cherche les
+        zones accidentogènes de sa route. Lus en mémoire : ni quota, ni
+        service extérieur à l'appel."""
+        try:
+            bi, bj = int(request.args["i"]), int(request.args["j"])
+        except (KeyError, ValueError):
+            return erreur(400, "Paramètres i et j attendus : le bloc, en pas de 2 km Lambert-93.")
+        try:
+            charge = accidents.bloc(bi, bj)
+        except AccidentsHorsEmprise as exc:
+            return erreur(422, str(exc))
+        except AccidentsIndisponibles as exc:
+            reponse, code = erreur(503, f"Les accidents de data.gouv.fr ne sont pas encore lus ({exc}).")
+            reponse.headers["Retry-After"] = "60"
+            return reponse, code
+        reponse = current_app.response_class(charge, mimetype="application/json")
+        reponse.headers["Content-Encoding"] = "gzip"
+        # Une année de plus chaque automne, sous la même adresse : un jour.
+        reponse.headers["Cache-Control"] = "public, max-age=86400"
+        return reponse
 
     def servir_carre(stock, couche):
         try:

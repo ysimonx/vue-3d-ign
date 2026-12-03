@@ -32,6 +32,16 @@ function dire(texte) {
     window.speechSynthesis.speak(u);
 }
 
+/** Une alerte (une zone accidentogène), dite après ce qui se dit déjà, sans le couper. */
+export function direAlerte(texte) {
+    if (!active) return;
+    const u = new SpeechSynthesisUtterance(texte);
+    u.lang = 'fr-FR';
+    const voix = window.speechSynthesis.getVoices().find(v => v.lang && v.lang.startsWith('fr'));
+    if (voix) u.voice = voix;
+    window.speechSynthesis.speak(u);
+}
+
 const ORDINAUX = ['', 'première', 'deuxième', 'troisième', 'quatrième', 'cinquième', 'sixième', 'septième', 'huitième'];
 const COTE = angle => angle > 0 ? 'à droite' : 'à gauche';
 /** La consigne d'une manœuvre (route/guidage), dite. */

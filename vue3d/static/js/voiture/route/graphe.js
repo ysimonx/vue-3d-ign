@@ -8,7 +8,7 @@ import { carreDe } from '../carres/grille.js';
 // décimètre près, la précision des carrés : celles d'un même nœud sont
 // identiques), et indexés par cellules de 50 m pour caler la voiture.
 export const noeuds = new Map(), aretes = new Map(), grille = new Map();
-const CELLULE_M = 50;
+export const CELLULE_M = 50;
 // Compté à chaque carré ajouté ou retiré : ce qui se calcule sur le graphe
 // (l'altitude sous terre, route/tunnels) se périme avec lui.
 export let generationGraphe = 0;

@@ -11,6 +11,7 @@ import { aretes } from '../route/graphe.js';
 import { statsPrecharge, majPrecharge, majSol, majManquees } from '../sol/sol.js';
 import { limites } from '../route/limitations.js';
 import { signaux, majSignalisation } from '../route/signalisation.js';
+import { majAccidents, etatAccidents } from '../route/accidents.js';
 import { budgetConstruction, durees, dureesArbres, majCarres } from '../carres/selection.js';
 import { majDetailArbres, seuilDetailArbres } from '../carres/arbres.js';
 import { majCamera } from './camera.js';
@@ -66,6 +67,7 @@ export function boucle(maintenant) {
     majCarres(maintenant);
     majDetailArbres(dt, maintenant);
     majSignalisation();
+    majAccidents(maintenant);
     majSol(maintenant);
     majPrecharge(maintenant);
     majManquees(maintenant);
@@ -84,5 +86,5 @@ export function boucle(maintenant) {
 window.__voiture = { voiture, carres, tuilesSol, aretes, camVue, camera, renderer, durees, dureesArbres, statsCache, simu,
                      reculDefaut: RECUL_DEFAUT,
                      get itineraire() { return itineraire; }, guidage, prochaineManoeuvre, partir: partirSimu, limites, signaux,
-                     manquees, statsPrecharge, diagnostic: etatDiagnostic, signaler, blocsBornes,
+                     manquees, statsPrecharge, diagnostic: etatDiagnostic, signaler, blocsBornes, accidents: etatAccidents,
                      get budget() { return budgetConstruction; }, get detailArbres() { return seuilDetailArbres(); } };

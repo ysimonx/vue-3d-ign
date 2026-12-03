@@ -699,7 +699,14 @@ Chaque premier chargement construit la scène, en quelques secondes.
   dressent au bord de la route, face à qui arrive, et le prochain de la
   route prévue s'annonce à côté de la limitation, avec sa distance, 8 s
   avant d'y être (150 m au moins) ; un panneau qui n'y est pas saisi n'est
-  pas annoncé. Avec une destination (bouton en forme de drapeau : un lieu,
+  pas annoncé. Plus loin, un triangle de danger annonce les zones
+  accidentogènes de la route prévue, 10 s avant d'y entrer (200 m au moins),
+  puis, dedans, le nombre d'accidents corporels des cinq dernières années
+  sur ses 850 m de route qui en comptent le plus : là où, sur 850 m, au moins
+  4 accidents ont fait au moins 4 tués ou blessés hospitalisés, 8 et 6 en
+  ville (fichier national des accidents, BAAC, de l'ONISR). Ces zones ne
+  disent rien des radars : en signaler l'emplacement à qui conduit est
+  interdit (code de la route, R413-15). Avec une destination (bouton en forme de drapeau : un lieu,
   une adresse, une entreprise, cherchés comme dans la page de la scène ; ou
   « en 3D », à côté de « Y aller » dans la fiche d'un bâtiment), la page
   guide : l'itinéraire vient du service d'itinéraire de l'IGN, calculé sur
@@ -796,6 +803,9 @@ Au clic seulement, hors IGN aussi : les DPE de l'API de l'ADEME
 géolocalisées d'Etalab (`files.data.gouv.fr/geo-dvf`) et la Base nationale
 des IRVE (`tabular-api.data.gouv.fr`) et la liste des radars fixes du
 ministère de l'Intérieur (`www.data.gouv.fr`), sous Licence Ouverte 2.0, sans clé ;
+pour la vue en voiture, les accidents corporels des cinq dernières années
+(fichier BAAC de l'ONISR, `www.data.gouv.fr`, Licence Ouverte 2.0), lus par le
+serveur une fois par mois au plus et gardés ;
 l'année type de PVGIS (`re.jrc.ec.europa.eu`, © Union européenne,
 réutilisation autorisée, source citée), sans clé elle aussi.
 Le lien « Y aller » d'un bâtiment ou d'une station ouvre l'itinéraire dans

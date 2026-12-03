@@ -1,4 +1,5 @@
-// Le bandeau : rue, vitesse et limitation, prochain panneau, GPS, carrés prêts.
+// Le bandeau : rue, vitesse et limitation, prochain panneau, zone
+// accidentogène, GPS, carrés prêts.
 
 import { SIMU, VITESSE_SIMU_KMH, SIMU_LIMITE, RAD } from '../socle/parametres.js';
 import { voiture, VERS, itineraire } from '../socle/etat.js';
@@ -11,9 +12,10 @@ import { pointDuChemin } from '../route/graphe.js';
 import { PAS_COULOIR_M } from '../carres/batiments.js';
 import { limiteDe } from '../route/limitations.js';
 import { prochainSignal } from '../route/signalisation.js';
+import { zoneAccidents } from '../route/accidents.js';
 import { simu } from '../route/simulation.js';
 import { guidage, prochaineManoeuvre, tempsRestant } from '../route/guidage.js';
-import { direGuidage } from './voix.js';
+import { direGuidage, direAlerte } from './voix.js';
 import { majAlerteSol } from './signalements.js';
 
 const PETITS_MOTS = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'et', 'en', 'au', 'aux', 'sur', 'sous', 'à']);
@@ -80,6 +82,30 @@ function majSignal(v) {
 /** Une distance pour le bandeau : à 10 m près sous 100 m, à 50 m sous le km, en km au-delà. */
 const distanceLisible = d => d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km'
     : Math.max(Math.round(d / (d < 100 ? 10 : 50)) * (d < 100 ? 10 : 50), 0) + ' m';
+const elAccidents = document.getElementById('accidents'), elAccidentsD = document.getElementById('accidents-d');
+const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+let zoneDite = null;
+/**
+ * La zone accidentogène où l'on roule, ou la prochaine de la route prévue
+ * (route/accidents) : un panneau de danger, et dessous sa distance, puis ses
+ * accidents. Dite une fois, à son annonce, si la voix est active.
+ */
+function majZoneAccidents() {
+    const z = zoneAccidents();
+    elAccidents.hidden = !z;
+    if (!z) return;
+    elAccidentsD.textContent = z.dedans
+        ? pluriel(z.accidents, 'accident') + (z.tues ? ` · ${pluriel(z.tues, 'tué')}` : '')
+        : distanceLisible(z.d);
+    elAccidents.title = `Zone accidentogène : ${pluriel(z.accidents, 'accident')} corporel${z.accidents > 1 ? 's' : ''} `
+        + `de ${z.annees[0]} à ${z.annees[1]} sur ${z.longueur} m de cette route, ${pluriel(z.tues, 'tué')}, `
+        + `${pluriel(z.hospitalises, 'blessé')} hospitalisé${z.hospitalises > 1 ? 's' : ''}. `
+        + 'Fichier national des accidents corporels (BAAC, ONISR), data.gouv.fr.';
+    if (z.numero !== zoneDite) {
+        zoneDite = z.numero;
+        direAlerte('Zone accidentogène');
+    }
+}
 const heureLisible = s => {
     const h = new Date(Date.now() + s * 1000);
     return `${h.getHours()} h ${String(h.getMinutes()).padStart(2, '0')}`;
@@ -157,6 +183,7 @@ export function majHud(maintenant) {
     elVitesse.textContent = v.vue ? Math.round(v.v * 3.6) : '–';
     majLimite(v);
     majSignal(v);
+    majZoneAccidents();
     majGuide();
     const a = v.arete;
     if (a && !v.horsRoute) {
