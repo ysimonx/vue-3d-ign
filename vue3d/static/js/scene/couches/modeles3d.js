@@ -7,7 +7,9 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { URL_MODELES } from '../socle/reseau.js';
 import { requete, echapper } from '../socle/chargement.js';
-import { toLocal } from '../socle/projection.js';
+import { toLocal, toLonLat } from '../socle/projection.js';
+import { FONDS } from '../../commun/tuiles.js';
+import { composerTuiles, fondActif, quandLeFondChange } from '../terrain/fond.js';
 import { ySol } from '../terrain/etat.js';
 import { scene, renderer } from '../socle/rendu.js';
 import {
@@ -238,6 +240,73 @@ function appliquerMasques() {
     majCredits();
 }
 
+// La photo aérienne plaquée vue du ciel sur ce qui regarde le ciel, comme sur
+// les toits (terrain/fond.js, appliquerTextureToits) : le tablier du viaduc de
+// Millau était gris, sa photo peinte sur le sol 270 m plus bas. L'orthophoto
+// de l'IGN y montre le tablier à moins de 2 m de celui du modèle (relevé au
+// LiDAR HD), au centre comme au-dessus du Tarn ; la terrasse de l'Arc de
+// Triomphe de même. Une mosaïque propre à chaque modèle, et non le fond de la
+// scène : le viaduc (2,5 km) en déborde.
+//
+// Seulement sur un matériau sans image : un modèle qui a ses textures (la tour
+// Eiffel, 3dmr n° 4) les garde. Et seulement sur ce qui est presque plat :
+// pleine jusqu'à 37° de pente, nulle au-delà de 60°. Sur les toits coniques de
+// Chambord (3dmr n° 101), la photo prise jusqu'à 70° y traînait le blanc des
+// façades voisines.
+const ORTHO_ZOOM_MAX = 18;
+const ORTHO_COTE_MAX = 4096;   // pixels de la mosaïque, de côté : zoom 17 pour le viaduc
+const uniformesOrtho = [];   // { actif } de chaque matériau, suivi du fond
+quandLeFondChange(() => { for (const u of uniformesOrtho) u.actif.value = fondActif === 'ortho' ? 1 : 0; });
+
+function plaquerOrtho(texture, b, materiau) {
+    const u = {
+        orthoMap: { value: texture },
+        orthoMin: { value: new THREE.Vector2(b.minX, b.minZ) },
+        orthoTaille: { value: new THREE.Vector2(b.maxX - b.minX, b.maxZ - b.minZ) },
+        actif: { value: fondActif === 'ortho' ? 1 : 0 },
+    };
+    uniformesOrtho.push(u);
+    materiau.onBeforeCompile = s => {
+        Object.assign(s.uniforms, u);
+        s.vertexShader = s.vertexShader
+            .replace('#include <common>', '#include <common>\nvarying vec3 vMondeOrtho;\nvarying float vHautOrtho;')
+            .replace('#include <project_vertex>', `#include <project_vertex>
+                vMondeOrtho = (modelMatrix * vec4(transformed, 1.0)).xyz;
+                vHautOrtho = normalize(mat3(modelMatrix) * objectNormal).y;`);
+        s.fragmentShader = s.fragmentShader
+            .replace('#include <common>', `#include <common>
+                varying vec3 vMondeOrtho; varying float vHautOrtho;
+                uniform sampler2D orthoMap; uniform vec2 orthoMin, orthoTaille; uniform float actif;`)
+            .replace('#include <map_fragment>', `#include <map_fragment>
+                {
+                    vec2 uvO = (vMondeOrtho.xz - orthoMin) / orthoTaille;
+                    vec4 photo = texture2D(orthoMap, vec2(uvO.x, 1.0 - uvO.y));
+                    float w = actif * photo.a * smoothstep(0.5, 0.8, vHautOrtho);
+                    diffuseColor.rgb = mix(diffuseColor.rgb, photo.rgb, w);
+                }`);
+    };
+    materiau.customProgramCacheKey = () => 'ortho3dmr';
+    materiau.needsUpdate = true;
+}
+
+async function habillerDeLaPhoto(pivot, objet) {
+    pivot.updateMatrixWorld(true);
+    const boite = new THREE.Box3().setFromObject(objet);
+    const [o, s] = toLonLat(boite.min.x - 5, -boite.max.z - 5);
+    const [e, n] = toLonLat(boite.max.x + 5, -boite.min.z + 5);
+    // Le zoom le plus fin dont la mosaïque tient dans ORTHO_COTE_MAX pixels.
+    const cote = Math.max(boite.max.x - boite.min.x, boite.max.z - boite.min.z) + 10;
+    let zoom = ORTHO_ZOOM_MAX;
+    while (zoom > 14 && cote / (40075016 * Math.cos(n * Math.PI / 180) / 2 ** zoom / 256) > ORTHO_COTE_MAX - 512) zoom--;
+    const { texture, bornes } = await composerTuiles(FONDS.ortho, zoom, { o, s, e, n });
+    objet.traverse(x => {
+        if (!x.isMesh) return;
+        x.material = Array.isArray(x.material) ? x.material.map(mm => mm.clone()) : x.material.clone();
+        for (const mm of [x.material].flat()) if (!mm.map) plaquerOrtho(texture, bornes, mm);
+    });
+    renderer.shadowMap.needsUpdate = true;
+}
+
 function poser(m, info, modele) {
     const objet = modele.clone(true);
     const pivot = new THREE.Group();
@@ -251,6 +320,7 @@ function poser(m, info, modele) {
     groupeModeles.add(pivot);
     poses.push({ m, info, pivot, zones: zonesDe(m) });
     placerModeles();
+    habillerDeLaPhoto(pivot, objet).catch(() => {});
     appliquerMasques();
     redessinerBatiments();
     // Un modèle sans partie OSM autour n'aurait pas de bouton pour l'éteindre.

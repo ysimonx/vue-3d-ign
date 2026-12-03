@@ -15,6 +15,15 @@ messages de commit et dans les commentaires des modules.
 
 ### Ajouté
 
+- **La photo aérienne sur les modèles 3D de 3dmr.eu** (3 décembre). Ce qui
+  regarde le ciel sur un modèle peint en aplats — tablier, terrasses, toits
+  presque plats — reçoit l'orthophoto, comme les toits des bâtiments : le
+  tablier du viaduc de Millau était gris, sa photo peinte sur le sol 270 m
+  plus bas. L'IGN l'y montre à moins de 2 m du tablier du modèle, relevé au
+  LiDAR HD. Une mosaïque par modèle, qui peut déborder de la scène ; un modèle
+  qui a ses propres textures (la tour Eiffel) les garde, et les pentes de plus
+  de 60° (toits coniques de Chambord) aussi.
+
 - **Les zones accidentogènes dans la voiture** (3 décembre). Un triangle de
   danger, à côté de la limitation, annonce la zone de la route prévue 10 s
   avant d'y entrer (200 m au moins), puis, dedans, ses accidents corporels
