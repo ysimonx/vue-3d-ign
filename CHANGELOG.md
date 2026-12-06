@@ -15,6 +15,12 @@ messages de commit et dans les commentaires des modules.
 
 ### Ajouté
 
+- **La photo aérienne aussi sur les modèles aux textures génériques** (6
+  décembre). Les modèles 3dmr reçoivent des textures de pierre, d'ardoise ou
+  d'enrobé (ambientCG, CC0), marquées comme génériques dans leurs matériaux.
+  Sur ce qui regarde le ciel, la photo aérienne passe par-dessus, comme sur un
+  modèle sans image : le tablier texturé du viaduc de Millau garde son
+  marquage. Les textures propres d'un modèle (la tour Eiffel) restent seules.
 - **La photo aérienne sur les modèles 3D de 3dmr.eu** (3 décembre). Ce qui
   regarde le ciel sur un modèle peint en aplats — tablier, terrasses, toits
   presque plats — reçoit l'orthophoto, comme les toits des bâtiments : le

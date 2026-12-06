@@ -249,7 +249,10 @@ function appliquerMasques() {
 // scène : le viaduc (2,5 km) en déborde.
 //
 // Seulement sur un matériau sans image : un modèle qui a ses textures (la tour
-// Eiffel, 3dmr n° 4) les garde. Et seulement sur ce qui est presque plat :
+// Eiffel, 3dmr n° 4) les garde. Une texture générique de pierre ou d'ardoise
+// (ambientCG, marquée dans les extras du matériau glTF : nos modèles depuis la
+// révision texturée) ne dit rien du lieu : la photo passe par-dessus, la normale
+// et la rugosité de la texture restent. Et seulement sur ce qui est presque plat :
 // pleine jusqu'à 37° de pente, nulle au-delà de 60°. Sur les toits coniques de
 // Chambord (3dmr n° 101), la photo prise jusqu'à 70° y traînait le blanc des
 // façades voisines.
@@ -257,6 +260,9 @@ const ORTHO_ZOOM_MAX = 18;
 const ORTHO_COTE_MAX = 4096;   // pixels de la mosaïque, de côté : zoom 17 pour le viaduc
 const uniformesOrtho = [];   // { actif } de chaque matériau, suivi du fond
 quandLeFondChange(() => { for (const u of uniformesOrtho) u.actif.value = fondActif === 'ortho' ? 1 : 0; });
+
+// GLTFLoader range les extras d'un matériau dans son userData.
+const textureGenerique = mm => mm.userData?.texture?.source === 'ambientCG';
 
 function plaquerOrtho(texture, b, materiau) {
     const u = {
@@ -302,7 +308,7 @@ async function habillerDeLaPhoto(pivot, objet) {
     objet.traverse(x => {
         if (!x.isMesh) return;
         x.material = Array.isArray(x.material) ? x.material.map(mm => mm.clone()) : x.material.clone();
-        for (const mm of [x.material].flat()) if (!mm.map) plaquerOrtho(texture, bornes, mm);
+        for (const mm of [x.material].flat()) if (!mm.map || textureGenerique(mm)) plaquerOrtho(texture, bornes, mm);
     });
     renderer.shadowMap.needsUpdate = true;
 }
