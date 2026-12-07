@@ -20,6 +20,8 @@ minute à se construire, et le nombre de scènes neuves par heure est limité.
 me donne du temps pour de nouvelles couches, des corrections et les idées des
 visiteurs.
 
+> **In English:** a 3D view of any place in mainland France (buildings with their real roofs, trees, terrain, aerial photo, sun) rebuilt from the open data of IGN, the French mapping agency. Docker, no API key, MIT. It also displays the [3dmr.eu](https://3dmr.eu) models tagged in OpenStreetMap, including [56 landmarks modelled by Claude](https://yannicksimon.fr/en/claude-solidcraft-3dmr-landmarks/). The rest of this README is in French.
+
 ![Le village de Gordes, au 21 décembre à 13 h](docs/capture-gordes.jpg)
 
 *Gordes (Vaucluse) au 21 décembre à 13 h : 249 bâtiments, 2 160 houppiers,
